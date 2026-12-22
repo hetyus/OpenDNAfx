@@ -157,3 +157,28 @@ Host tests: FIFO wrap/full/invalid pointers, two-interface paired silence, captu
 - Local read-only invocation: `python tools/inspect_core_header.py DNAfx_GiT_Core_V1.0.0.hb --offset 0x6ca80`. Four synthetic parser tests pass: `python tools/test_inspect_core_header.py`.
 
 SAI object compile workflow: [run 51193327120](https://github.com/hetyus/OpenDNAfx/actions/runs/51193327120), source commit `3588d3e9097b48d2128a225a1a9cc4de1e3d2326`.
+
+
+## M1 follow-up — datasheet-gated ADC-only codec bring-up (2026-12-23)
+
+### Stock and documented power-up order
+
+Static re-disassembly of the stock codec routine 0x6001D274–0x6001D37E confirms it writes power management first (0x00=0x37), waits about 100 nominal ms, configures the documented register map and two undocumented high addresses, then reads registers 0 and 1 and waits again. All documented configuration registers 0x01–0x14 match the AK4619 datasheet reset defaults; the reserved 0x0C is not needed. This is stronger evidence of a compatible register map, not proof of chip identity. Stock appears to configure codec power before its explicit SAI1/SAI2 initialization; whether the necessary external clocks are already present is not proved.
+
+AKM's [AK4619VN datasheet](https://www.mouser.com/datasheet/2/1431/ak4619vn_en_datasheet-3010069.pdf), sections 9.4 and 9.14, requires power to ramp with PDN low; register access after PDN rises has a 10 ms minimum guard, and analog input charging may take up to 100 ms. Audio clocks must be supplied before release from standby. ADC initialization takes 1056/fs (about 23.95 ms at 44.1 kHz); DAC takes 516/fs (about 11.70 ms). External analog mute is required for our diagnostic regardless of digital mute. GPIO2_IO31 is not yet a physically proven PDN line. Do not copy the stock ordering or assume an I2C ACK identifies the chip.
+
+### Candidate initialization, ADC only
+
+New `core_m1_codec.c/.h` implements a finite-step, callback-driven sequence:
+
+1. Wait until actual chip identity, supplies/PDN, and independent analog mute have been verified by the caller, with PDN high for at least 100 ms.
+2. Check 20 documented reset registers (0x00–0x14 except reserved 0x0C). On mismatch or I/O error latch failure; do not write arbitrary values. This relies on a verified fresh physical reset; the defaults are not a silicon ID.
+3. Set DAC soft-mute bits in 0x14 (0x3A, preserving other default bits), read back; keep power in standby.
+4. Wait for separately measured MCLK/BCLK/LRCK and confirmed zero TX on the interfaces. Recheck standby and mute before requesting power 0x00=0x31 (ADC1/ADC2 plus RSTN; both DAC power bits remain zero). Read back immediately.
+5. Wait at least 30 ms, using caller-provided monotonic time measured after activation; require clocks and zero TX continuously verified by caller. Recheck the documented profile, with ADC-only power and both DAC mutes. The resulting ACTIVE state is **ADC-only diagnostic**, not stock codec check success or MCU boot-ready. No UART ready message, DAC enable, unmute, GPIO reset, clock switching, automatic retry or rollback is implemented. An external supervisor must maintain mute and handle failure/power-down; a software flag cannot prove physical state.
+
+This intentionally supersedes the earlier *read-only transport* description: the transport now also accepts exactly two address/register/value combinations at 0x11 (mute and ADC-only power), using START, register, value, STOP with bounded status checks. All other writes including 0x37 full power, 0x0A unmuted output, and 0x81/0x82 are rejected. No hardware callback is bound; compile guards remain in both the driver and codec module. The old stock configuration readback and boot state machine remain unchanged; do not use the diagnostic result to acknowledge factory MCU readiness. Clock preparation must precede the ADC enable, whereas the old boot state labels represent codec verification and final SAI verification, not clock startup order.
+
+### Verification
+
+Five host test programs passed with warnings-as-errors: decoder, boot, I2C (also write ordering, allowlist, late NACK and stop timeout), SAI and codec. Codec tests cover missing identity, PDN timing, reset mismatch/read errors, readback failure, missing clocks/zero TX, monotonic wrap and backward time, external mute loss, I/O failure and latched faults. ARM compile-only target now includes the codec object. Previous SAI CI run 51193327120 was still installing the compiler when checked; do not infer success from the earlier three-object CI run. No artifact or flash operation.

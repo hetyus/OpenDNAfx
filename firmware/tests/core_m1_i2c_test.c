@@ -84,5 +84,18 @@ int main(void)
     assert(core_i2c_read_reg(&b,0x11,2,&v)==CORE_I2C_FIFO && !b.initialized);
     init(&f,&b); f.err_at=5; f.err=1u<<10;
     assert(core_i2c_read_reg(&b,0x11,2,&v)==CORE_I2C_NACK && !b.initialized);
+    init(&f,&b);
+    assert(core_i2c_diag_write_reg(&b,0x11,0x14,0x3a)==CORE_I2C_OK);
+    const uint32_t write_seq[]={0x422,0x14,0x3a,0x200};
+    assert(f.ncmd==4 && !memcmp(f.cmd,write_seq,sizeof write_seq));
+    writes=f.writes;
+    assert(core_i2c_diag_write_reg(&b,0x11,0x00,0x37)==CORE_I2C_BAD_ARG);
+    assert(core_i2c_diag_write_reg(&b,0x11,0x14,0x0a)==CORE_I2C_BAD_ARG);
+    assert(core_i2c_diag_write_reg(&b,0x11,0x81,2)==CORE_I2C_BAD_ARG);
+    assert(f.writes==writes);
+    init(&f,&b); f.err_at=4; f.err=1u<<10;
+    assert(core_i2c_diag_write_reg(&b,0x11,0,0x31)==CORE_I2C_NACK && !b.initialized);
+    init(&f,&b); f.no_stop=1;
+    assert(core_i2c_diag_write_reg(&b,0x11,0,0x31)==CORE_I2C_TIMEOUT && !b.initialized);
     return 0;
 }

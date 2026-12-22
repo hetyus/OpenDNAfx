@@ -1,5 +1,6 @@
 #include "core_m1_i2c.h"
 #include "core_m1.h"
+#include "core_m1_codec.h"
 
 #if !defined(CORE_M1_COMPILE_ONLY) && !defined(CORE_M1_HOST_TEST)
 #error "Core I2C candidate is compile-only or host-test only"
@@ -122,4 +123,29 @@ core_i2c_status_t core_i2c_read_reg(core_i2c_t *b, uint8_t addr7,
 int core_i2c_codec_read(void *bus, uint8_t addr7, uint8_t reg, uint8_t *value)
 {
     return (int)core_i2c_read_reg(bus,addr7,reg,value);
+}
+
+core_i2c_status_t core_i2c_diag_write_reg(core_i2c_t *b,uint8_t addr7,
+                                        uint8_t reg,uint8_t value)
+{
+    if (!valid(b) || addr7!=CORE_CODEC_ADDR7 ||
+        !((reg==0x14 && value==CORE_CODEC_DIAG_MUTE) ||
+          (reg==0x00 && value==CORE_CODEC_DIAG_ADC))) return CORE_I2C_BAD_ARG;
+    if (!b->initialized) return CORE_I2C_NOT_READY;
+    if (rd(b,MSR)&(MBF|BBF)) {
+        b->last_error=CORE_I2C_BUSY;
+        return CORE_I2C_BUSY;
+    }
+    wr(b,MSR,CLEAR);
+    core_i2c_status_t e;
+    if ((e=command(b,0x400u|(addr7<<1))) ||
+        (e=command(b,reg)) || (e=command(b,value)) ||
+        (e=command(b,0x200u)) || (e=wait(b,SDF,MBF|BBF))) return fail(b,e);
+    wr(b,MSR,SDF);
+    b->last_error=CORE_I2C_OK;
+    return CORE_I2C_OK;
+}
+int core_i2c_codec_diag_write(void *bus,uint8_t addr7,uint8_t reg,uint8_t value)
+{
+    return (int)core_i2c_diag_write_reg(bus,addr7,reg,value);
 }

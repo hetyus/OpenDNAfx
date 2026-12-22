@@ -41,6 +41,7 @@ core-m1-check:
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1.c -o build/core-m1/core_m1.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_i2c.c -o build/core-m1/core_m1_i2c.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_sai.c -o build/core-m1/core_m1_sai.o
+	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_codec.c -o build/core-m1/core_m1_codec.o
 	@echo "Core M1 compile-only; no bootable firmware produced."
 
 HOST_CC ?= cc
@@ -56,3 +57,5 @@ core-m1-host-test:
 	build/core-m1/host-i2c-test
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1_sai.c tests/core_m1_sai_test.c -o build/core-m1/host-sai-test
 	build/core-m1/host-sai-test
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1_codec.c tests/core_m1_codec_test.c -o build/core-m1/host-codec-test
+	build/core-m1/host-codec-test

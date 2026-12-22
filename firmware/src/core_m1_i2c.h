@@ -30,3 +30,10 @@ core_i2c_status_t core_i2c_read_reg(core_i2c_t *bus, uint8_t addr7,
                                   uint8_t reg, uint8_t *value);
 /* Adapter for core_m1_codec_check. */
 int core_i2c_codec_read(void *bus, uint8_t addr7, uint8_t reg, uint8_t *value);
+
+/* Diagnostic-only writes: DAC soft-mute or ADC-only activation.
+ * Caller must use the separately gated codec diagnostic state machine;
+ * transport allowlisting is not proof of safe board state. */
+core_i2c_status_t core_i2c_diag_write_reg(core_i2c_t *bus,uint8_t addr7,
+                                        uint8_t reg,uint8_t value);
+int core_i2c_codec_diag_write(void *bus,uint8_t addr7,uint8_t reg,uint8_t value);
