@@ -31,3 +31,18 @@ build/%.bin: build/%.elf
 
 clean:
 	rm -rf build
+
+# Core M1 only compiles standalone objects. No stock header, link or binary.
+.PHONY: core-m1-check core-m1-host-test
+CORE_M1_FLAGS = -DOPEN_DNAFX_CORE=1 -DCORE_M1_COMPILE_ONLY=1 -DNAM_MODE=0
+core-m1-check:
+	@mkdir -p build/core-m1
+	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/main.c -o build/core-m1/main.o
+	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1.c -o build/core-m1/core_m1.o
+	@echo "Core M1 compile-only; no bootable firmware produced."
+
+HOST_CC ?= cc
+core-m1-host-test:
+	@mkdir -p build/core-m1
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -Isrc src/core_m1.c tests/core_m1_test.c -o build/core-m1/host-test
+	build/core-m1/host-test
