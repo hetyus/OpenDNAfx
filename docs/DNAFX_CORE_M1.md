@@ -182,3 +182,25 @@ This intentionally supersedes the earlier *read-only transport* description: the
 ### Verification
 
 Five host test programs passed with warnings-as-errors: decoder, boot, I2C (also write ordering, allowlist, late NACK and stop timeout), SAI and codec. Codec tests cover missing identity, PDN timing, reset mismatch/read errors, readback failure, missing clocks/zero TX, monotonic wrap and backward time, external mute loss, I/O failure and latched faults. ARM compile-only target now includes the codec object. Previous SAI CI run 51193327120 was still installing the compiler when checked; do not infer success from the earlier three-object CI run. No artifact or flash operation.
+
+## M1 follow-up — codec/SAI diagnostic coordination
+
+The previous codec revision (61ad1802a37ea27399fd14ba25f42b60f66f38a7) subsequently passed the full GitHub Actions compile-only job [51195190594](https://github.com/hetyus/OpenDNAfx/actions/runs/51195190594): host tests, five Cortex-M7 objects, and rejection of bootable outputs. This confirms compilation, not a linked or runnable image.
+
+The new `core_m1_audio_diag` foreground coordinator joins the existing ADC-only codec state machine and SAI FIFO diagnostics via a read-only coherent SAI snapshot. It deliberately does not call SAI register initialization, bind an ISR, arm a peripheral, or use the stock MCU boot state machine.
+
+| Phase | Required evidence / action |
+|---|---|
+| WAIT_RESET | Physical codec identity, external analog mute, verified supplies and fresh PDN reset; SAI not yet armed. Check reset fingerprint, write DAC soft mute and read back; DAC and ADC still in standby. |
+| WAIT_STREAM | External supervisor prepares clocks, zero-filled TX, exclusive SAI ownership, and verified frame alignment. Observe fresh SAI snapshots and advancing TX pair counter before enabling ADC-only power. |
+| SETTLE | Hold external mute, verified clocks and zero TX; require continuing TX progress and no SAI error while waiting 30 ms and checking codec profile. |
+| CAPTURE_BASELINE | First fresh snapshot after successful codec readback establishes a new RX baseline; earlier captures are not counted as post-settle evidence. |
+| WAIT_CAPTURE | Observe new paired RX and TX service in a subsequent sample before reporting capture. |
+| CAPTURE | Continue monitoring both counters, clocks and preconditions. Raw capture data is diagnostic only; not a valid analog signal or verified channel assignment. |
+| FAILED | Latch first failure, no more codec I/O or automatic recovery. External supervisor must maintain mute and decide safe shutdown. No UART ready or ACK is emitted in any phase. |
+
+The SAI producer must provide a coherent snapshot in a short critical section and release it before the foreground I2C transaction. This is a contract, not an implemented ISR, physical verification mechanism or scheduler. Snapshots must be taken immediately before each step, using the same monotonic clock. For the host-tested candidate, observations older than 2 ms, gaps of 10 ms or more, missing counter progress for 10 ms, backward counters/time, SAI fault, lost independent evidence or codec readback failure latch failure. Counter/timestamp wrap is permitted. These values are conservative diagnostic policies, not measured hardware deadlines, underrun prevention, or proof of continuous clock/zero-TX operation. I2C latency and actual IRQ priority/scheduling remain to be measured; the external supervisor must not block SAI service while running I2C. No runtime binding to main.c exists.
+
+The combined test uses the real codec state machine and SAI service with fake I2C registers and fake SAI MMIO, asserting the only codec writes are the two allowed mute/ADC values and every SAI data write is zero. It checks ordering, missing identity/PDN, early SAI arming, no TX progress (ADC stays powered down), settle delay, post-readback baseline, capture, mute/zero-TX loss, SAI FIFO error, codec I/O error, stale samples, TX/RX stalls, backward counts and wrap. It does not simulate actual serial timing, DMA, codec electrical behavior or the GD32 protocol.
+
+All six host programs pass; the combined test also passes UBSan. The object-only build now includes a sixth unit. Actual ARM CI for this revision is separate from the previous successful run. No runnable build, stock bytes, or flash writes.
