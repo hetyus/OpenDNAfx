@@ -35,7 +35,7 @@ LPUART5 base 0x40194000. Init at 0x6000B82C–0x6000B918 clears CCM UART mux and
 DSP parser 0x60019728–0x60019EAC consumes 5 bytes, checks bit7 in first and second byte; calculates 16-bit value from ((d2 & 3)<<14) | (d3<<7) | d4. Dispatch accepts E0/E2/E3/E4/F0/F1/F3–FB, ignores E1/E5–EF/F2. Parameter semantics remain To Do: F3 and F4 have 0x81..0x87, but equivalence to GE amp/cab control mapping is not proved.
 
 * Boot ready AA AA 00 00: exactly constructed at 0x60013FEC–0x60014000 and called after UART init at 0x6001C980.
-* FB 86: dispatch at 0x60019DAE (case 0x86 -> 0x60019DF0) stores decoded value to state; not a direct ready reply. Whether later processing repeats ready and whether Core GD32 polls like GE150 is still open. Do not assume 5-second timeout or replay behavior.
+* FB 86: dispatch at 0x60019DAE (case 0x86 -> 0x60019DF0) stores decoded value to state; not a direct ready reply. Whether later processing repeats ready and whether Core GD32 polls like GE150 is still open. The GD32-side timeout threshold is now independently confirmed (see below); the FB 86 polling cadence is not.
 * E0 83: four-byte E0 84 00 00 sent at 0x60019E28–0x60019E40, after SAI change (above).
 * FE EF bulk: flag 0 = header; flag 1 type 1 = 2048 payload bytes, type 2 = 1536 (0x600197F0–0x60019896); slots 0..10. Type 2 uses 512 signed 24-bit values in three 512-byte planes (0x600199CC–0x60019A06); type 1 processes four byte planes (0x60019900–0x60019976). Type-1 semantics unverified.
 * Other outbound messages: AA 55 FF 00 (0x60013F8C), AA 66 state 00, E2 state 00 00, E1 98 00 00 and FA 8A/8B/9A. Do not send custom E5/E6/E7/E8 meter/version frames to stock Core without verifying GD32 expectations.
@@ -45,3 +45,16 @@ DSP parser 0x60019728–0x60019EAC consumes 5 bytes, checks bit7 in first and se
 - `make -C firmware core-m1-check` builds **objects only**, no boot header required, no ELF/BIN/OTA production. Compile-time target forces 44.1 kHz passthrough, RTT-only diagnostics, no stock MCU replacement. The profile is not runtime-approved; no bridge/OTA linked.
 - Host-side protocol tests cover decoding and bulk size checks; parser is offline only (not connected to UART). E0 83 classification intentionally does not generate an ACK.
 - Before linking runnable M1: establish I2C device identity and startup, finish MCU-side TX/RX analysis, implement safe dynamic SAI transition and verified handshake, establish Core-specific QSPI restore procedure and DCD, verify physical test points. Disable all flash writes. First target should be passive logging / muted diagnostic, then passthrough; NAM later after sample-rate handling.
+
+## GD32-side cross-check (Core image loaded at 0x08008000)
+
+- USART1 base 0x40013800 and 115200 baud explicitly passed at 0x08023770–0x08023790; configuration words are zero for parity/stop/word-length plus TX/RX mode 0x0C. RXNE IRQ enabled at 0x080237B8–0x080237C0. This confirms both endpoints, not just the DSP.
+- RX handler at 0x08029FA0 accumulates four bytes; dispatch at 0x08029FDE. AA AA at 0x0802A0AE–0x0802A0BE sets ready flag at 0x20000010. AA 66 stores its third byte (0x0802A014–0x0802A01C). AA 55 with third byte FF and E1 98, E2, E3, FA 8A/8B/9A also have handlers. No explicit E0 84 case in this RX dispatch; absence here does not prove it cannot be consumed elsewhere.
+- Startup gate 0x0802846C–0x080284A2 reads ready flag and compares a 16-bit counter at 0x200009BC against 5000. If the threshold is exceeded, writes AIRCR SYSRESETREQ. Counter timebase still needs tracing; do not describe it as exactly 5 seconds until proved. With ready and counter in range, code clears flag/counter and sends an initial parameter sequence from 0x080284A4–0x080284F6. The table at 0x08065224 has 138 block/parameter pairs, including FB 80–84 but not FB 86. This is strong evidence boot ready must be delivered, not a reason to synthesize a periodic reply without further analysis.
+
+## Verification performed
+
+- Host C compile with warnings-as-errors and all 12 assertions in `make -C firmware core-m1-host-test`: PASS.
+- Host GCC syntax checks of main.c in GE passthrough, GE NAM and Core M1 configurations: PASS (host syntax only, not ARM code generation).
+- `make -n core-m1-check`: correct two object-only command lines. Actual ARM build blocked by missing arm-none-eabi-gcc in analysis environment (exit 127). No firmware linked or flashed.
+- Source modifications are conditional on OPEN_DNAFX_CORE; normal GE targets remain unchanged. Core candidate sets RTT-only diagnostics, stock-like GPIO initial levels and input pin, 200 ms final reset wait, improved UART divider. No claim that these are sufficient for working hardware.
