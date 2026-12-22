@@ -114,3 +114,7 @@ Therefore the existing GE FIFO workflow cannot be called stock-compatible merely
 ### Tests
 
 All three host test executables pass with warnings-as-errors: decoder, boot/codec and new fake-MMIO I2C tests (correct command ordering, invalid address/undocumented register rejection, busy bus, NACK, arbitration lost, FIFO/pin-low faults, missing TX/RX/STOP readiness, empty RX and late NACK). I2C tests also passed UBSan. Compiling the driver without M1/host macro fails as intended. `make -n core-m1-check` now expands three ARM object-only compilations; actual local ARM toolchain absent. No binary/artifact is published or flashed.
+
+### ARM CI result (2026-12-22)
+
+[Compile-only GitHub Actions run 51191636084](https://github.com/hetyus/OpenDNAfx/actions/runs/51191636084), source commit `0c12a0e5732fd4eb08dc24261cdd0b72a9f1897a`: **PASS**. GCC 13.2.1 successfully generated Cortex-M7 hard-float Thumb objects for main.c (2269 text, 40 BSS bytes), core_m1.c (534 text bytes), and core_m1_i2c.c (972 text bytes). Host tests passed on runner; the no-ELF/BIN/HB output check passed. No artifacts uploaded by the workflow. This verifies compilation of these three units only, not linking, booting, peripheral behavior or the remaining full firmware. The CI workflow is branch-scoped and intentionally does not build GE150 targets or use a stock boot header.
