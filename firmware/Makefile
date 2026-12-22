@@ -39,6 +39,7 @@ core-m1-check:
 	@mkdir -p build/core-m1
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/main.c -o build/core-m1/main.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1.c -o build/core-m1/core_m1.o
+	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_i2c.c -o build/core-m1/core_m1_i2c.o
 	@echo "Core M1 compile-only; no bootable firmware produced."
 
 HOST_CC ?= cc
@@ -49,3 +50,6 @@ core-m1-host-test:
 
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -Isrc src/core_m1.c tests/core_m1_boot_test.c -o build/core-m1/host-boot-test
 	build/core-m1/host-boot-test
+
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1_i2c.c tests/core_m1_i2c_test.c -o build/core-m1/host-i2c-test
+	build/core-m1/host-i2c-test
