@@ -6,3 +6,9 @@ __pycache__/
 data_pack_placeholder
 
 /firmware/src/boot_header_stock.bin
+
+# Private stock inputs and local extractions must never enter git.
+*.hb
+*.mr
+/firmware_input/
+/firmware/src/boot_header_core.bin
