@@ -21,8 +21,21 @@
 #include "bridge.h"
 #include "rtt.h"
 
+#ifndef OPEN_DNAFX_CORE
+#define OPEN_DNAFX_CORE 0
+#endif
+#if OPEN_DNAFX_CORE
+#include "core_m1.h"
+#ifndef CORE_M1_COMPILE_ONLY
+#error "Core M1 is compile-only: runtime and recovery not verified"
+#endif
+#endif
+
 #ifndef NAM_MODE
 #define NAM_MODE 0            /* 1: SAI1 at 48 kHz, input L -> NAM A2-Lite -> outputs L+R */
+#endif
+#if OPEN_DNAFX_CORE && NAM_MODE
+#error "Core M1 must stay at the stock 44.1 kHz rate"
 #endif
 #ifndef NAM_IN_GAIN_DB
 #define NAM_IN_GAIN_DB 0.0f
@@ -86,7 +99,11 @@ static void clock_init(void)
     const uint32_t pll_div = 32, pll_num = 768, pll_den = 1000;
 #else
     /* PLL4 = 24 MHz * (30 + 66/625) = 722.5344 MHz -> /64 = 11.2896 MHz = 256 x 44.1 kHz (identical to stock) */
+    #if OPEN_DNAFX_CORE
+    const uint32_t pll_div = CORE_SAI1_PLL_DIV, pll_num = CORE_SAI1_PLL_NUM, pll_den = CORE_SAI1_PLL_DEN;
+#else
     const uint32_t pll_div = 30, pll_num = 66, pll_den = 625;
+#endif
 #endif
     REG32(ANA_PLL_AUDIO) = (REG32(ANA_PLL_AUDIO) & ~(3u << 14)) | (1u << 16);     /* bypass */
     REG32(ANA_PLL_AUDIO_NUM) = pll_num;
@@ -109,13 +126,17 @@ static void uart_init(void)
     iomux(PAD_B1(12), 1, 0x10B0); REG32(IOMUX_SEL(0x54C)) = 1;
     iomux(PAD_B1(13), 1, 0x10B0); REG32(IOMUX_SEL(0x548)) = 1;
     REG32(DBG_UART + LPUART_CTRL) = 0;
+    #if OPEN_DNAFX_CORE
+    REG32(DBG_UART + LPUART_BAUD) = CORE_UART_BAUD_REG;
+#else
     REG32(DBG_UART + LPUART_BAUD) = (15u << 24) | 43u;   /* 80 MHz / (16 * 43) = 116279 Bd (+0.9 %) */
+#endif
     REG32(DBG_UART + LPUART_CTRL) = (1u << 19) | (1u << 18);
 }
 void uart_putc(char c)
 {
     rtt_write(&c, 1);
-#if NAM_MODE
+#if NAM_MODE || OPEN_DNAFX_CORE
     return;                         /* LPUART5 is the GD32 link in NAM builds: no text on it */
 #endif
     while (!(REG32(DBG_UART + LPUART_STAT) & (1u << 23))) { }
@@ -146,7 +167,13 @@ static void gpio_init(void)
     iomux(PAD_B1(14), 5, 0x10B0);                   /* GPIO2_IO30 heartbeat LED */
     iomux(PAD_B1(15), 5, 0x10B0);                   /* GPIO2_IO31 reset for SAI2 device */
     iomux(PAD_AD_B1(9), 5, 0x10B0);                 /* GPIO1_IO25 */
+    #if OPEN_DNAFX_CORE
+    iomux(PAD_AD_B1(4), 5, CORE_GPIO_INPUT_PAD);
+    REG32(GPIO1_BASE + GPIO_GDIR) &= ~(1u << 20);
+    REG32(GPIO2_BASE + GPIO_DR_CLR) = (1u << 30) | (1u << 31);
+#else
     REG32(GPIO2_BASE + GPIO_DR_SET) = (1u << 30) | (1u << 31);
+#endif
     REG32(GPIO1_BASE + GPIO_DR_SET) = (1u << 25);
     REG32(GPIO2_BASE + GPIO_GDIR) |= (1u << 30) | (1u << 31);
     REG32(GPIO1_BASE + GPIO_GDIR) |= (1u << 25);
@@ -208,7 +235,12 @@ static void sai_init(void)
     /* reset pulse for the device on SAI2, exactly like stock: 1 -> 0 -> 1 with ~100 ms */
     REG32(GPIO2_BASE + GPIO_DR_SET) = (1u << 31); delay_cycles(60000000);
     REG32(GPIO2_BASE + GPIO_DR_CLR) = (1u << 31); delay_cycles(60000000);
-    REG32(GPIO2_BASE + GPIO_DR_SET) = (1u << 31); delay_cycles(60000000);
+    REG32(GPIO2_BASE + GPIO_DR_SET) = (1u << 31);
+#if OPEN_DNAFX_CORE
+    delay_cycles(CORE_RESET_FINAL_CYCLES);
+#else
+    delay_cycles(60000000);
+#endif
 
     sai_setup(SAI2_BASE, 0);
     sai_setup(SAI1_BASE, 1);
@@ -333,7 +365,11 @@ int main(void)
     gpio_init();
     uart_init();
 
+    #if OPEN_DNAFX_CORE
+    uart_puts("\n=== OpenDNAfx Core M1 (compile-only candidate) ===\n");
+    #else
     uart_puts(NAM_MODE ? "\n\n=== GE150 custom firmware v0.5: NAM + GD32 bridge ===\n" : "\n\n=== GE150 custom firmware v0.5: passthrough ===\n");
+    #endif
     uart_puts("CBCDR="); uart_hex(REG32(CCM_CBCDR));
     uart_puts(" CBCMR="); uart_hex(REG32(CCM_CBCMR));
     uart_puts(" PLL_ARM="); uart_hex(REG32(ANA_PLL_ARM));
