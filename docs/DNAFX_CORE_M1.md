@@ -118,3 +118,30 @@ All three host test executables pass with warnings-as-errors: decoder, boot/code
 ### ARM CI result (2026-12-22)
 
 [Compile-only GitHub Actions run 51191636084](https://github.com/hetyus/OpenDNAfx/actions/runs/51191636084), source commit `0c12a0e5732fd4eb08dc24261cdd0b72a9f1897a`: **PASS**. GCC 13.2.1 successfully generated Cortex-M7 hard-float Thumb objects for main.c (2269 text, 40 BSS bytes), core_m1.c (534 text bytes), and core_m1_i2c.c (972 text bytes). Host tests passed on runner; the no-ELF/BIN/HB output check passed. No artifacts uploaded by the workflow. This verifies compilation of these three units only, not linking, booting, peripheral behavior or the remaining full firmware. The CI workflow is branch-scoped and intentionally does not build GE150 targets or use a stock boot header.
+
+
+## M1 follow-up — actual shared SAI interrupt topology (2026-12-23)
+
+### Vector relocation and verified audio I/O
+
+The initial XIP table at 0x60002000 has no SAI vectors, so inspecting it alone gives a false negative. After copying the ITCM image beginning at XIP 0x60002760 to address 0, stock sets VTOR=0 at ITCM 0x0001A1B0–0x0001A1B6. The actual SAI1/SAI2 vector words (IRQ56/57, indices 72/73) at ITCM 0x120/0x124 point to 0x00010131 and 0x00010FA9 respectively (Thumb bit set).
+
+| Evidence (ITCM address) | Conclusion |
+|---|---|
+| 0x10134, 0x1013E | SAI1 handler loads both SAI1 0x40384000 and SAI2 0x40388000 |
+| 0x10140–0x10184 | SAI1 TX/RX FIFO errors cause paired error-flag clearing on both interfaces |
+| 0x101CA–0x101F4 | On SAI1 TX FIFO warning, writes the same two 32-bit words to both TX data registers |
+| 0x101F6–0x10216 | On SAI1 RX FIFO request, reads two 32-bit words from SAI1 and two from SAI2, storing four distinct input slots |
+| 0x10234–0x10244 | Normalizes a signed 32-bit primary input word by 2^-31 |
+| 0x10BA0, 0x10C88 | Additional paths consume both SAI2 input slots |
+| 0x10FA8–0x10FC0 | SAI2 IRQ handler only checks/clears TX FIFO error; no independent RX/TX audio service in this handler |
+
+This supersedes the assumption that the two GE-derived independent passthrough loops are a suitable Core audio path. The stock handler has a leader (SAI1) and a secondary interface (SAI2); it broadcasts an identical output pair, not two independent effect outputs. The physical connector/channel roles, synchrony of the clocks, phase alignment of the two received pairs, and external SAI2 clock source are **not** established by these instructions. No factory effect algorithm has been copied.
+
+### Candidate muted diagnostics
+
+New `core_m1_sai.c/.h` implements a separate SAI1-led service using supplied MMIO callbacks, no real IRQ vector binding. Its output is exclusively stereo zero on both interfaces; it captures both complete input pairs into raw last-sample and peak statistics. It uses a bounded maximum of eight captured pairs per invocation, checks each FIFO count via six-bit pointer subtraction, avoids incomplete pairs and writes a stereo zero pair only when both TX FIFOs have room. The 32-word FIFO depth is corroborated by NXP [AN12090 (RT1050)](https://www.nxp.com.cn/docs/en/application-note/AN12090.pdf) and the RT1052 SDK feature definition. Equal FIFO count does not prove sample-time or left/right alignment.
+
+Unlike stock, this first diagnostic candidate deliberately latches a failure on FIFO/sync faults, impossible pointers, blocked paired TX, RX full without a complete peer pair, or an unexpected enabled secondary warning/request IRQ. It masks only NVIC IRQ56/57 and retains register status; no automatic recovery, reinitialization, clock changes, effect processing, flash operations or UART ready response. It requires the caller to guarantee exclusive non-reentrant servicing, independent analog mute, verified clocks/frame configuration, calibrated timing and phase; an IRQ mask is **not** a hardware mute or clock shutdown. An eventual diagnostic configuration should enable peer error IRQ only (not its warning/request), an intentional deviation from observed factory IRQ enables to avoid a secondary IRQ storm. This policy has not been tested on hardware and must not be connected to the existing main or advertised as stock-equivalent audio. No-real-clock timeout/watchdog and hardware mute/restart must be implemented outside the service.
+
+Host tests: FIFO wrap/full/invalid pointers, two-interface paired silence, capture and peak including INT32_MIN, skew/incomplete pair protection, bounded capture, peer role, blocked TX, RX starvation, FIFO/sync faults, late fault, and mask-only fault response. All four host executables pass with warnings-as-errors; SAI tests also passed UBSan and ordinary non-M1 compile rejected as intended. Actual ARM compilation is to be checked by the existing compile-only GitHub workflow.
