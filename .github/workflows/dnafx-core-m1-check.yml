@@ -1,0 +1,30 @@
+name: DNAfx Core M1 compile-only
+on:
+  push:
+    branches: [dnafx-core]
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/dnafx-core-m1-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Host tests
+        run: make -C firmware core-m1-host-test
+      - name: ARM objects only
+        run: |
+          arm-none-eabi-gcc --version
+          make -C firmware core-m1-check
+          find firmware/build/core-m1 -name '*.o' -exec arm-none-eabi-size {} +
+      - name: Reject bootable output
+        run: |
+          test -z "$(find firmware/build -type f \( -name '*.elf' -o -name '*.bin' -o -name '*.hb' \) -print)"
