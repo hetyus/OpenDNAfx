@@ -46,3 +46,6 @@ core-m1-host-test:
 	@mkdir -p build/core-m1
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -Isrc src/core_m1.c tests/core_m1_test.c -o build/core-m1/host-test
 	build/core-m1/host-test
+
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -Isrc src/core_m1.c tests/core_m1_boot_test.c -o build/core-m1/host-boot-test
+	build/core-m1/host-boot-test
