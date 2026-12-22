@@ -80,3 +80,37 @@ DSP parser 0x60019728–0x60019EAC consumes 5 bytes, checks bit7 in first and se
 ### Verification
 
 `make -C firmware core-m1-host-test`: PASS, both the original decoder tests and new boot/codec cases (readback match/mismatch/I/O failure, pre-ready suppression, ordering, retries, SAI pending/ACK/failure). `make -n -C firmware core-m1-check`: PASS as command expansion only. ARM compiler unavailable; no ARM object, ELF, BIN, OTA or hardware tests performed. No factory firmware files added.
+
+
+## M1 follow-up — bounded LPI2C transport and SAI register comparison
+
+### LPI2C1 clock/pad setup
+
+Independent re-disassembly confirms CCM_CCGR2 bits 7:6 (clock gate table entry 0x0206 for instance 1, ITCM 0x1D65C; consumer at 0x6000A87A–0x6000A89A). The five-bit CSCDR2 PODF at bits 23:19 is set to 5; bit 18 clear selects PLL3/8, so the nominal root is 480 MHz / 8 / 6 = 10 MHz. The stock timing search at 0x6000A9AC–0x6000AA9E, evaluated at that root and requested 200000 Hz, chooses prescale=0, CLKHI=15, CLKLO=30, SETHOLD=15, DATAVD=7; MCCR0=0x070F0F1E. Its integer rate estimate is 204081 Hz, not a measured SCL frequency. The default configuration sets no digital filters or hardware timeout, so actual edges and pull-ups still need measurement. See [NXP RT1052 SDK LPI2C documentation](https://docs.mcuxpresso.nxp.com/mcuxsdk/25.03.00-pvw2/html/drivers/RT/RT1050/MIMXRT1052/index.html).
+
+The new `core_m1_i2c.c/.h` implements a bounded polling read-only candidate for the known register map. It configures the controller/pad/clock via explicitly provided MMIO callbacks, not a direct hardware binding. For a register read at 7-bit address 0x11 it queues START+0x22, register index, repeated START+0x23, RX one byte, STOP; it checks TX/RX readiness, STOP detection, bus idle and errors. Only 0x00–0x14 are allowed; no device register write API, retry or GPIO recovery pulses. Poll budget is iteration-based, not a calibrated deadline. Exclusive master ownership, confirmed root and safe muted hardware are caller prerequisites. If a hardware fault occurs the master is disabled and the driver is latched not-ready; a subsequent explicit initialization requires safe bus conditions. No production caller is wired. Compile guard restricts this file to host tests or M1 compile-only.
+
+### SAI comparison — not just clock rates
+
+Static reconstruction of stock SDK helper calls, assuming peripheral reset-state register values:
+
+| Field | Stock Core | Existing GE-derived main.c |
+|---|---|---|
+| TCR1/RCR1 FIFO watermark | 4 on both instances | 16 |
+| TCR2 startup SAI1 | 0x07000001 (master, asynchronous, MCLK1) | same |
+| RCR2 startup SAI1 | 0x47000001 (master, RX sync to TX) | same |
+| TCR2/RCR2 startup SAI2 | 0x02000000 / 0x42000000 (slave) | same |
+| TCR4/RCR4 | 0x00011F1B master, 0x00011F1A slave | same |
+| TCR5/RCR5 | 0x1F1F1F00 | same |
+| Channel enable, Tx/Rx masks | channel 0, no word mask | same |
+| SAI1 boot interrupt enables | TX and RX CSR bits 9,10 (FIFO warning/error) | RX request bit 8 |
+| SAI2 boot interrupt enables | TX CSR bits 9,10 only | RX request bit 8 |
+| SAI1 mode change | TX warning/error enabled, PLL4 reprogrammed, interrupts masked around call | not implemented |
+
+Evidence: format fields passed by 0x6001D1B0–0x6001D1F6, 0x60013EC0–0x60013F16 and 0x60013D7C–0x60013DD0; format helpers 0x60013A90, 0x60013794, 0x60013BE8 and 0x60013930. Watermark stores at 0x60013CB0 and 0x60013A08. Interrupt masks 0x600 at 0x6001D20A/0x6001D218, 0x60013F2A and 0x60013DE4. The reset-state reconstruction is not evidence of final live register contents, especially after repeated mode changes, which perform read-modify-write updates rather than a full reset.
+
+Therefore the existing GE FIFO workflow cannot be called stock-compatible merely because the data format matches. Do not copy the stock interrupt mask/watermark without changing and testing FIFO service. Also, the runtime switch uses shared PLL4: a safe candidate must quiesce/mute both SAI endpoints, avoid clock contention, verify the external clock before acknowledging, and restore streams deliberately. The physical SAI2 clock source remains unresolved; no register replay or mode change was connected to main. The startup call sequence also includes 0x6001D3A4 and 0x6001D270 between SAI2 and SAI1 setup. These require additional analysis before a full startup port.
+
+### Tests
+
+All three host test executables pass with warnings-as-errors: decoder, boot/codec and new fake-MMIO I2C tests (correct command ordering, invalid address/undocumented register rejection, busy bus, NACK, arbitration lost, FIFO/pin-low faults, missing TX/RX/STOP readiness, empty RX and late NACK). I2C tests also passed UBSan. Compiling the driver without M1/host macro fails as intended. `make -n core-m1-check` now expands three ARM object-only compilations; actual local ARM toolchain absent. No binary/artifact is published or flashed.
