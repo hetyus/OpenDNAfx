@@ -204,3 +204,40 @@ The SAI producer must provide a coherent snapshot in a short critical section an
 The combined test uses the real codec state machine and SAI service with fake I2C registers and fake SAI MMIO, asserting the only codec writes are the two allowed mute/ADC values and every SAI data write is zero. It checks ordering, missing identity/PDN, early SAI arming, no TX progress (ADC stays powered down), settle delay, post-readback baseline, capture, mute/zero-TX loss, SAI FIFO error, codec I/O error, stale samples, TX/RX stalls, backward counts and wrap. It does not simulate actual serial timing, DMA, codec electrical behavior or the GD32 protocol.
 
 All six host programs pass; the combined test also passes UBSan. The object-only build now includes a sixth unit. Actual ARM CI for this revision is separate from the previous successful run. No runnable build, stock bytes, or flash writes.
+
+## M1 follow-up — SEMC, scatter loading and layout audit
+
+Previous audio coordinator revision (8e149665f23df3d80377b754fd50f7aa39569fe1) passed [CI run 51196484257](https://github.com/hetyus/OpenDNAfx/actions/runs/51196484257), including six Cortex-M7 objects, six host C test programs and the bootable-output rejection.
+
+### SDRAM boot configuration — static evidence
+
+The Core package contains a 1072-byte DCD at DSP XIP 0x60001030 (five write commands, four check commands). The first group programs IOMUX, clock gates, PLL2/PFD2, SEMC and the first IP command. The DCD subsequently issues precharge-all, two auto-refresh cycles and mode-register-set for the CS0 window at 0x80000000, with IPCMDDONE status checks between commands, then enables automatic refresh. This is a description of the initialization path, not a DCD image or a replay implementation.
+
+* SEMC BR0 configures the 32 MiB window [0x80000000, 0x82000000). BR1–BR3 also define additional controller windows; they are not evidence of additional populated chips and are not usable in the candidate.
+* SDRAMCR0 decodes to 16-bit bus, burst length 8, 9 column bits and CL3. The mode value also selects burst length 8 and CL3. These match the identified Winbond W9825G6KH-6 (4 banks, 8192 rows × 512 columns × 16 bits, 256 Mbit = 32 MiB; rated 166 MHz at CL3). See [Winbond datasheet, rev A03](https://www.part-elec.com/datasheet/winbond/W9825G6KH-6.pdf), [RT1052 register masks](https://docs.rtems.org/doxygen/6.1/group__SEMC__Register__Masks.html).
+* Clock selection at DCD address 0x400FC014 selects PLL2 PFD2 divided by two; PLL2 integer multiplier 22, PFD2 fraction 29. Assuming 24 MHz oscillator and zero fractional PLL numerator, the nominal SEMC rate is 528 × 18 / 29 / 2 = 163.862 MHz, period about 6.10 ns. The DCD itself does not program the PLL2 numerator/denominator; the actual rate depends on prior/reset state and later clock changes. [NXP clock tree explanation](https://community.nxp.com/t5/i-MX-RT-Crossover-MCUs-Knowledge/tkb-p/imxrt%40tkb/label-name/i.mxrt%20105x/page/3).
+* SDRAMCR1 gives encoded precharge-to-active and active-to-R/W delays of 2, refresh recovery 9, active-to-precharge 6. Under the cycle-minus-one reading these are 3, 3, 10 and 7 clocks: about 18.3, 18.3, 61.0 and 42.7 ns, consistent with the identified -6 grade's minimum 15, 15, 60 and 42 ns at that nominal rate. This is a sanity check, not complete timing sign-off.
+* Final refresh configuration enables a five-command burst with prescaler 10, interval field 33 and urgent threshold 80. The RT1052 SDK comments use 160 clock cycles per prescaler and 33 prescaler periods per interval; this estimates 32.2 us per burst, 6.44 us per refresh on average versus the Winbond 7.8125 us nominal requirement (8192 per 64 ms). Other RT variants document plus-one encodings, so the exact RT1052 reference-manual revision, refresh scheduling and live clock must still be checked. Do not copy timing to a different root speed.
+* GE clock_init changes ARM PLL and AHB/IPG dividers but does not intentionally select a different SEMC clock root. Its PLL2 fallback still depends on the DCD having run. No GE DCD or complete flash backup was supplied for byte-level comparison; cannot claim interchangeable boot headers.
+
+### Startup scatter loading (factory table at 0x60002710)
+
+All ranges are half-open; lengths are uncompressed destination lengths. Disassembly confirms copy routine 0x60002498, decompression routine 0x6000243C, and zero-fill routine 0x600024B4.
+
+| Destination | Length | Operation |
+|---|---:|---|
+| 0x00000000–0x0001DB40 | 0x1DB40 | ITCM copy |
+| 0x20000000–0x2000D470 | 0xD470 | DTCM decompression |
+| 0x80000000–0x800344B8 | 0x344B8 | SDRAM copy |
+| 0x800344B8–0x81DDF8E4 | 0x1DAB42C | SDRAM decompression |
+| 0x2000D470–0x20027044 | 0x19BD4 | DTCM zero fill |
+
+Factory startup occupies 29.873 MiB of SDRAM already; the remaining ~2.127 MiB is not proven free (heap, dynamic allocations or aliases may exist). No coexistence with stock code is intended. Stock vector MSP 0x20050000, FlexRAM map 0x5FFAAAAA and TCM sizes match the GE 128/320/64 KiB ITCM/DTCM/OCRAM memory model. In contrast to GE startup.c (I-cache only), stock startup at 0x600026A4–0x600026E4 invalidates the D-cache by set/way and enables CCR.DC before scatter-loading. A future Core runtime must explicitly establish cache/MPU and DMA coherency policy; the audit does not enable caches or access external RAM.
+
+### Layout candidate and failure gates
+
+The GE linker permits the entire 4 MiB XIP range and 32 MiB SDRAM; that is inappropriate for a first Core diagnostic. FCB reports a 4 MiB flash, but BootData length 0x1F7FFFFF is larger than that and cannot be treated as capacity. The extracted update DSP region is 0xBEE00 bytes including 8 KiB boot area; it is not the physical flash partition table or a backup. GE profile placement at offset 0x80000 overlaps this package. GD32's preceding 32 KiB bootloader is absent from the package and remains untouched.
+
+New `core_m1_layout.ld` is a **relocatable-only audit script**, not a startup/linker for a runnable image. It uses a provisional XIP payload budget 0x60002000–0x600BEE00 (length 0xBCE00; this is only an envelope, NOT protection or permission to write), 128 KiB ITCM and 320 KiB DTCM with a conservative 16 KiB stack reserve. It verifies code, data, BSS and estimated XIP load-storage budget. SDRAM, OCRAM, boot header and vector sections are forbidden. The separately implemented ELF parser rejects executable/program-header-bearing output, unexpected allocated sections, misalignment, overlap, and budget overruns. No actual load addresses are assigned for RAM data; XIP load-size allowance is an estimate, including a provisional 256-byte alignment margin. Unresolved symbols are expected because this is a partial link. A real Core flash map, stack high-water measurements, safe startup, cache policy and recovery/backup procedure are still required.
+
+`make -C firmware core-m1-layout-check` builds exactly the six existing compile-only objects and performs a partial link with `ld -r` into layout.o plus a map. It does not include startup.c, GE profile/OTA/QSPI objects, or stock header. Python tests create synthetic host ELF objects and verify normal, oversize, forbidden, unknown alloc section and ET_EXEC rejection. CI now runs these and performs the ARM layout audit. Local tests: six C programs and nine Python tests pass; actual ARM audit is pending CI because the local environment has no ARM GNU toolchain. No flashable output or factory file was uploaded.

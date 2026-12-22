@@ -4,6 +4,8 @@ on:
     branches: [dnafx-core]
     paths:
       - 'firmware/**'
+      - 'tools/check_core_layout.py'
+      - 'tools/test_core_layout.py'
       - '.github/workflows/dnafx-core-m1-check.yml'
   workflow_dispatch:
 permissions:
@@ -20,10 +22,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Host tests
         run: make -C firmware core-m1-host-test
-      - name: ARM objects only
+      - name: Host layout tests
+        run: cd tools && python3 -m unittest -v test_core_layout test_inspect_core_header
+      - name: ARM objects and relocatable layout audit
         run: |
           arm-none-eabi-gcc --version
-          make -C firmware core-m1-check
+          make -C firmware core-m1-layout-check
           find firmware/build/core-m1 -name '*.o' -exec arm-none-eabi-size {} +
       - name: Reject bootable output
         run: |

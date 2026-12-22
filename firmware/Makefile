@@ -2,6 +2,7 @@ CROSS   ?= arm-none-eabi-
 CC      = $(CROSS)gcc
 OBJCOPY = $(CROSS)objcopy
 SIZE    = $(CROSS)size
+LD      = $(CROSS)ld
 
 CFLAGS  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -g \
           -ffunction-sections -fdata-sections -Wall -Wextra -std=gnu11 -ffp-contract=fast -ffreestanding \
@@ -33,7 +34,7 @@ clean:
 	rm -rf build
 
 # Core M1 only compiles standalone objects. No stock header, link or binary.
-.PHONY: core-m1-check core-m1-host-test
+.PHONY: core-m1-check core-m1-host-test core-m1-layout-check
 CORE_M1_FLAGS = -DOPEN_DNAFX_CORE=1 -DCORE_M1_COMPILE_ONLY=1 -DNAM_MODE=0
 core-m1-check:
 	@mkdir -p build/core-m1
@@ -44,6 +45,11 @@ core-m1-check:
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_codec.c -o build/core-m1/core_m1_codec.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_audio_diag.c -o build/core-m1/core_m1_audio_diag.o
 	@echo "Core M1 compile-only; no bootable firmware produced."
+
+# Relocatable only: audit section budgets, no executable or boot header.
+core-m1-layout-check: core-m1-check
+	$(LD) -r -T src/core_m1_layout.ld -Map=build/core-m1/layout.map -o build/core-m1/layout.o build/core-m1/main.o build/core-m1/core_m1.o build/core-m1/core_m1_i2c.o build/core-m1/core_m1_sai.o build/core-m1/core_m1_codec.o build/core-m1/core_m1_audio_diag.o
+	python3 ../tools/check_core_layout.py build/core-m1/layout.o
 
 HOST_CC ?= cc
 core-m1-host-test:
