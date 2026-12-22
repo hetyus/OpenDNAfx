@@ -13,7 +13,10 @@ class TestLayout(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)
             (p/"in.c").write_text(source)
-            subprocess.run(["cc", "-c", "-fno-asynchronous-unwind-tables",
+            # Ubuntu x86 GCC defaults may emit an allocated CET property note.
+            # Synthetic firmware sections must not inherit host security metadata.
+            subprocess.run(["cc", "-c", "-fcf-protection=none", "-fno-pie",
+                            "-fno-stack-protector", "-fno-asynchronous-unwind-tables",
                             "-fno-unwind-tables", "-ffunction-sections",
                             "-fdata-sections", str(p/"in.c"), "-o", str(p/"in.o")],
                            check=True)
@@ -21,6 +24,7 @@ class TestLayout(unittest.TestCase):
                                 str(p/"out.o"), str(p/"in.o")], capture_output=True)
             if fail:
                 self.assertNotEqual(r.returncode, 0, r.stderr.decode())
+                self.assertIn(fail, r.stderr.decode())
                 return
             self.assertEqual(r.returncode, 0, r.stderr.decode())
             return (p/"out.o").read_bytes()
@@ -37,10 +41,10 @@ class TestLayout(unittest.TestCase):
     def test_forbidden(self):
         for name in (".boot_hdr", ".vectors", ".sdram", ".ocram"):
             with self.subTest(name=name):
-                self.link(f'__attribute__((section("{name}"))) int a=1;', fail=True)
+                self.link(f'__attribute__((section("{name}"))) int a=1;', fail="Core audit forbids boot/vectors/external RAM")
 
     def test_oversized(self):
-        self.link("char a[320*1024];", fail=True)
+        self.link("char a[320*1024];", fail="Core DTCM/stack budget exceeded")
 
     def test_orphan(self):
         data = self.link("int f(void){return 1;} int a=1;")
