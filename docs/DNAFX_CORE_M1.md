@@ -18,7 +18,7 @@ DSP addresses below are XIP addresses (base 0x60000000). LLVM ARM Thumb disassem
 | AD_B1_04 GPIO1_IO20 | ALT5, pad 0xF0B0, input (0x60009CB4–0x60009CCA; direction handler 0x60009D3A–0x60009D58); read and change notification at 0x6001CF48–0x6001CF5C, sends AA 66 state 00 at 0x600140A8 | Missing in GE main.c. Do not assign switch semantics until board test. |
 | Initial GPIO output latch | ITCM data at 0x1D608 (XIP 0x6001FD68) initializes output, low; GPIO25 subsequently high | GE initializes all three high. Core M1 candidate uses stock initial levels. |
 | CPU root | 0x60005238 calls ARM PLL setup with ITCM 0x1D60C=100; CACRR=1; IPG divider=4, pre_periph=ARM. | 600 MHz nominal for 24 MHz oscillator; matches GE. |
-| Additional control bus | 0x6001D070 configures AD_B1_00/01 ALT3 + SION (pads 0xD8B0), LPI2C1 (0x403F0000), nominal 200 kHz; 0x6001D274 writes register/data pairs to I2C address 0x22 | Not implemented in GE main.c. Stock device at address 0x22 not yet physically identified; no blind register replay. Blocking audio bring-up. |
+| Additional control bus | 0x6001D070 configures AD_B1_00/01 ALT3 + SION (pads 0xD8B0), LPI2C1 (0x403F0000), nominal 200 kHz; 0x6001D274 writes register/data pairs to I2C write address byte 0x22 (7-bit address 0x11) | Not implemented in GE main.c. Strong AK4619VN register-map match; physical identity unverified; no blind register replay. Blocking audio bring-up. |
 
 ## SAI
 
@@ -35,7 +35,7 @@ LPUART5 base 0x40194000. Init at 0x6000B82C–0x6000B918 clears CCM UART mux and
 DSP parser 0x60019728–0x60019EAC consumes 5 bytes, checks bit7 in first and second byte; calculates 16-bit value from ((d2 & 3)<<14) | (d3<<7) | d4. Dispatch accepts E0/E2/E3/E4/F0/F1/F3–FB, ignores E1/E5–EF/F2. Parameter semantics remain To Do: F3 and F4 have 0x81..0x87, but equivalence to GE amp/cab control mapping is not proved.
 
 * Boot ready AA AA 00 00: exactly constructed at 0x60013FEC–0x60014000 and called after UART init at 0x6001C980.
-* FB 86: dispatch at 0x60019DAE (case 0x86 -> 0x60019DF0) stores decoded value to state; not a direct ready reply. Whether later processing repeats ready and whether Core GD32 polls like GE150 is still open. The GD32-side timeout threshold is now independently confirmed (see below); the FB 86 polling cadence is not.
+* FB 86: dispatch at 0x60019DAE (case 0x86 -> 0x60019DF0) stores decoded value to state; not a direct ready reply. Core GD32 explicitly polls FB 86 00 00 01 (see below). Whether stock DSP later repeats ready is still unproved.
 * E0 83: four-byte E0 84 00 00 sent at 0x60019E28–0x60019E40, after SAI change (above).
 * FE EF bulk: flag 0 = header; flag 1 type 1 = 2048 payload bytes, type 2 = 1536 (0x600197F0–0x60019896); slots 0..10. Type 2 uses 512 signed 24-bit values in three 512-byte planes (0x600199CC–0x60019A06); type 1 processes four byte planes (0x60019900–0x60019976). Type-1 semantics unverified.
 * Other outbound messages: AA 55 FF 00 (0x60013F8C), AA 66 state 00, E2 state 00 00, E1 98 00 00 and FA 8A/8B/9A. Do not send custom E5/E6/E7/E8 meter/version frames to stock Core without verifying GD32 expectations.
@@ -43,14 +43,14 @@ DSP parser 0x60019728–0x60019EAC consumes 5 bytes, checks bit7 in first and se
 ## M1 implementation gates
 
 - `make -C firmware core-m1-check` builds **objects only**, no boot header required, no ELF/BIN/OTA production. Compile-time target forces 44.1 kHz passthrough, RTT-only diagnostics, no stock MCU replacement. The profile is not runtime-approved; no bridge/OTA linked.
-- Host-side protocol tests cover decoding and bulk size checks; parser is offline only (not connected to UART). E0 83 classification intentionally does not generate an ACK.
+- Host-side protocol tests cover decoding, bulk sizes, candidate codec readback and boot/SAI sequencing; parser is offline only (not connected to UART). E0 83 classification alone intentionally does not generate an ACK.
 - Before linking runnable M1: establish I2C device identity and startup, finish MCU-side TX/RX analysis, implement safe dynamic SAI transition and verified handshake, establish Core-specific QSPI restore procedure and DCD, verify physical test points. Disable all flash writes. First target should be passive logging / muted diagnostic, then passthrough; NAM later after sample-rate handling.
 
 ## GD32-side cross-check (Core image loaded at 0x08008000)
 
 - USART1 base 0x40013800 and 115200 baud explicitly passed at 0x08023770–0x08023790; configuration words are zero for parity/stop/word-length plus TX/RX mode 0x0C. RXNE IRQ enabled at 0x080237B8–0x080237C0. This confirms both endpoints, not just the DSP.
-- RX handler at 0x08029FA0 accumulates four bytes; dispatch at 0x08029FDE. AA AA at 0x0802A0AE–0x0802A0BE sets ready flag at 0x20000010. AA 66 stores its third byte (0x0802A014–0x0802A01C). AA 55 with third byte FF and E1 98, E2, E3, FA 8A/8B/9A also have handlers. No explicit E0 84 case in this RX dispatch; absence here does not prove it cannot be consumed elsewhere.
-- Startup gate 0x0802846C–0x080284A2 reads ready flag and compares a 16-bit counter at 0x200009BC against 5000. If the threshold is exceeded, writes AIRCR SYSRESETREQ. Counter timebase still needs tracing; do not describe it as exactly 5 seconds until proved. With ready and counter in range, code clears flag/counter and sends an initial parameter sequence from 0x080284A4–0x080284F6. The table at 0x08065224 has 138 block/parameter pairs, including FB 80–84 but not FB 86. This is strong evidence boot ready must be delivered, not a reason to synthesize a periodic reply without further analysis.
+- RX handler at 0x08029FA0 accumulates four bytes; dispatch at 0x08029FDE. AA AA at 0x0802A0AE–0x0802A0BE sets both the initial boot flag (0x200009DA + 36) and the separate ready flag at 0x20000010. AA 66 stores its third byte (0x0802A014–0x0802A01C). AA 55 with third byte FF and E1 98, E2, E3, FA 8A/8B/9A also have handlers. No explicit E0 84 case in this RX dispatch; absence here does not prove it cannot be consumed elsewhere.
+- Post-start gate 0x0802846C–0x080284A2 reads ready flag and compares a 16-bit counter at 0x200009BC against 5000. If the threshold is exceeded, writes AIRCR SYSRESETREQ. SysTick is configured from HCLK/1000 at 0x08018488–0x0801849A. Its ISR at 0x080290C4–0x080290D2 increments that counter when 0x20000002 == 1 (set at 0x08035A20); threshold >5000 corresponds to just over 5 s nominal when uninterrupted and enabled. With ready and counter in range, code clears flag/counter and sends an initial parameter sequence from 0x080284A4–0x080284F6. The table at 0x08065224 has 138 block/parameter pairs, including FB 80–84 but not FB 86. This is a distinct post-start reset path, not the initial polling loop.
 
 ## Verification performed
 
@@ -58,3 +58,25 @@ DSP parser 0x60019728–0x60019EAC consumes 5 bytes, checks bit7 in first and se
 - Host GCC syntax checks of main.c in GE passthrough, GE NAM and Core M1 configurations: PASS (host syntax only, not ARM code generation).
 - `make -n core-m1-check`: correct two object-only command lines. Actual ARM build blocked by missing arm-none-eabi-gcc in analysis environment (exit 127). No firmware linked or flashed.
 - Source modifications are conditional on OPEN_DNAFX_CORE; normal GE targets remain unchanged. Core candidate sets RTT-only diagnostics, stock-like GPIO initial levels and input pin, 200 ms final reset wait, improved UART divider. No claim that these are sufficient for working hardware.
+
+
+## M1 follow-up — I2C register identity and boot sequencing
+
+### I2C
+
+* The stock one-byte register read and write wrappers shift the address argument right by one at 0x6001D012 and 0x6001D04A respectively, before invoking the controller transfer routine 0x6000AACC. Thus 0x22 is the wire write byte, not the 7-bit address. Use **0x11** for a 7-bit LPI2C API (read byte 0x23).
+* LPI2C1 setup at 0x6001D070 configures AD_B1_00/01 ALT3 + SION, pad 0xD8B0, input selects 0x4CC/0x4D0 = 1. CCM_CSCDR2 selects the 60 MHz PLL3 source with PODF=5 (/6): 10 MHz nominal root. The requested bus rate is 200 kHz (0x6001D0C2). Effective SCL is not measured.
+* 0x6001D274–0x6001D37E programs registers in 0x00–0x14 and additionally 0x81/0x82, with one-byte subaddresses/data. The documented register sequence is consistent with the AKM AK4619VN audio codec: address 0x11, I2S format fields, power, clock and ADC/DAC routing. This is a strong register-map inference, not a chip ID or physical confirmation. References: [AKM product page](https://www.akm.com/eu/en/products/audio/audio-codec/ak4619vn/), [AK4619VN datasheet](https://www.mouser.com/datasheet/2/1431/ak4619vn_en_datasheet-3010069.pdf). Undocumented 0x81/0x82 must not be replayed. The candidate readback checks seven documented fields after initialization, not a power-on signature. No register writes are implemented.
+* AK4619VN is an audio-interface slave. Stock SAI2 is initialized as slave. Consequently the SAI2 external clock cannot be assumed to come from this codec in ordinary slave mode. SAI1-to-codec routing is a hypothesis; trace/test is required to identify clock topology, data direction and power/reset/mute wiring. GPIO2_IO31 pulses before codec init but its electrical function remains unproven.
+
+### GD32 initial boot
+
+* At 0x080185A4–0x0801862E the MCU delays 100 ms, queues FB 86 00 00 01, delays 2 ms and retries until its initial ready flag is set. The retry counter is compared to 50 after increment; on the 51st iteration it takes the error-display path and loops at 0x08018624, even if a response arrived during the final iteration. The nominal delay budget is roughly 5.2 s, plus processing time. Successful exchange instead proceeds to a 1000 ms delay at 0x08018630.
+* This is separate from the >5000 tick reset path discussed above.
+* Stock DSP startup emits AA AA 00 00 once at the known direct call after UART init. FB 86 stores its decoded value; no direct response in that handler. Indirect/repeated transmission is not ruled out.
+* Candidate policy (not a claim about stock behavior): emit the initial ready only after verified codec configuration and SAI clocks; reply to an exact FB 86 00 00 01 retry only while ready. Do not send periodic unsolicited ready messages. On E0 83, request SAI master for last byte zero, otherwise slave. Return E0 84 00 00 only after successful hardware transition; failure latches the candidate in FAILED state. No hardware callback is wired in.
+* `core_m1_boot_*` and `core_m1_codec_check` are pure host-testable logic; verification flags must eventually come from real hardware checks. UART transport, frame assembly, clock programming, mute control and power-on codec initialization remain absent. Never call this logic on an unframed UART stream or inside a bulk payload.
+
+### Verification
+
+`make -C firmware core-m1-host-test`: PASS, both the original decoder tests and new boot/codec cases (readback match/mismatch/I/O failure, pre-ready suppression, ordering, retries, SAI pending/ACK/failure). `make -n -C firmware core-m1-check`: PASS as command expansion only. ARM compiler unavailable; no ARM object, ELF, BIN, OTA or hardware tests performed. No factory firmware files added.
