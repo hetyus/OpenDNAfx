@@ -85,4 +85,40 @@ This does not constitute a real acquisition.
    startup/IRQ, RAM/cache policy, independently verified physical mute and
    measured clock/codec/SAI conditions still precede first execution.
 
+## Photographic evidence and next bench step (2026-12-23)
+
+Re-examination of the owner's two existing board photographs, without electrical
+access, confirms or narrows the following candidates. Photos remain private.
+
+| Location | Photograph observation | Unresolved |
+| --- | --- | --- |
+| Green main PCB, near GD32F303RET6 (U8) | Four unpopulated holes labelled 3V3, GND, SWDIO, SWCLK | Continuity, voltage, access protection, and read-only attach behavior |
+| C052_V05 module, dated 2022_11_30 | Seven unpopulated holes, one square pad; adjacent silkscreen appears to list 3V3, GND, TMS, TCK, RST and serial signals | Exact pin-to-label correspondence, final labels, reset function, target voltage, debug configuration and protection |
+| Green PCB adjacent to DSP module | Three unpopulated holes labelled GND, RX, TX | Target, electrical level, protocol and direction |
+| Module | MIMXRT1052DVL6B and W9825G6KH-6 markings visible | Physical FlexSPI NOR part and capacity still unknown |
+| Main PCB near audio connectors | Several ICs visible, but their markings cannot be read reliably | Codec identity (AK4619VN remains a register-map inference), analog mute and signal routing |
+
+NXP's [RT1050/1060 hardware development guide](https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/imxrt/23845/1/MIMXRT105060HDUG.pdf)
+describes the silicon's default SWD mode and serial downloader. This makes the
+module's TMS/TCK labels a promising debug candidate, not proof of actual
+wiring, enabled SWD access, or access through the pedal's USB connector.
+Do not infer pin order from the listed labels or connect a probe yet.
+
+Requested evidence, in priority order (device off, external power and USB
+disconnected; no soldering, removing adhered material or pulling the module):
+1. Sharp perpendicular close-up of the seven DSP pads and their complete
+   legend, including square pad, surrounding components and module edges.
+2. Wider perpendicular view of complete main PCB and DSP module, including USB
+   connector; reverse side only if already safely accessible without desoldering.
+3. Legible IC markings on the DSP module (especially any visible serial NOR)
+   and the main PCB near audio connectors and DSP module. Do not remove the
+   foam or module to expose a hidden chip.
+4. If needed, a close-up of the main-board SWD and UART pads, their surrounding
+   components and board reference designators, preferably as original photos.
+
+Only after review of that evidence should a separate electrical/connection
+plan be considered. A photo cannot prove continuity, voltage, security state
+or backup capability. First hardware goal is identification and non-destructive
+read access, not booting M1. No target code or workflow changes in this update.
+
 Current gate: **no flash, no runnable image, no hardware action**.
