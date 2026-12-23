@@ -670,3 +670,13 @@ or assume powering one component in isolation is safe. The ability to
 read the DSP over SWD does not prove a restoration method or the safety of
 changes to the stock MCU. No image, owner data, private dump or target
 code change has been published.
+
+### Stock operation after protected MCU examination
+
+The owner reported that the stock unit froze after the GD32 debug access
+attempt. After the probe was disconnected with both devices powered off and
+the pedal was power-cycled on its own, the owner confirmed normal stock
+operation again. This establishes that the observed freeze was temporary,
+not that the debug access was side-effect-free. The precise freeze mechanism
+was not measured. No flash write or unlock command was issued, and no
+continued GD32 SWD access is planned. Keep the protected MCU untouched.
