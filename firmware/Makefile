@@ -58,11 +58,12 @@ core-m1-check:
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_timing.c -o build/core-m1/core_m1_timing.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_budget.c -o build/core-m1/core_m1_budget.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_ram_init.c -o build/core-m1/core_m1_ram_init.o
+	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_irq_runtime.c -o build/core-m1/core_m1_irq_runtime.o
 	@echo "Core M1 compile-only; no bootable firmware produced."
 
 # Relocatable only: audit section budgets, no executable or boot header.
 core-m1-layout-check: core-m1-check
-	$(LD) -r -T src/core_m1_layout.ld -Map=build/core-m1/layout.map -o build/core-m1/layout.o build/core-m1/main.o build/core-m1/core_m1.o build/core-m1/core_m1_i2c.o build/core-m1/core_m1_sai.o build/core-m1/core_m1_sai_bridge.o build/core-m1/core_m1_supervisor.o build/core-m1/core_m1_codec.o build/core-m1/core_m1_audio_diag.o build/core-m1/core_m1_stream.o build/core-m1/core_m1_rx.o build/core-m1/core_m1_params.o build/core-m1/core_m1_controls.o build/core-m1/core_m1_eq.o build/core-m1/core_m1_signal.o build/core-m1/core_m1_session.o build/core-m1/core_m1_blocks.o build/core-m1/core_m1_timing.o build/core-m1/core_m1_budget.o build/core-m1/core_m1_ram_init.o
+	$(LD) -r -T src/core_m1_layout.ld -Map=build/core-m1/layout.map -o build/core-m1/layout.o build/core-m1/main.o build/core-m1/core_m1.o build/core-m1/core_m1_i2c.o build/core-m1/core_m1_sai.o build/core-m1/core_m1_sai_bridge.o build/core-m1/core_m1_supervisor.o build/core-m1/core_m1_codec.o build/core-m1/core_m1_audio_diag.o build/core-m1/core_m1_stream.o build/core-m1/core_m1_rx.o build/core-m1/core_m1_params.o build/core-m1/core_m1_controls.o build/core-m1/core_m1_eq.o build/core-m1/core_m1_signal.o build/core-m1/core_m1_session.o build/core-m1/core_m1_blocks.o build/core-m1/core_m1_timing.o build/core-m1/core_m1_budget.o build/core-m1/core_m1_ram_init.o build/core-m1/core_m1_irq_runtime.o
 	python3 ../tools/check_core_layout.py build/core-m1/layout.o
 	python3 ../tools/check_core_stack.py build/core-m1
 	$(CROSS)nm -S --size-sort build/core-m1/core_m1_budget.o
@@ -129,3 +130,6 @@ core-m1-host-test:
 
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1_ram_init.c tests/core_m1_ram_init_test.c -o build/core-m1/host-ram-init-test
 	build/core-m1/host-ram-init-test
+
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1.c src/core_m1_ram_init.c src/core_m1_irq_runtime.c src/core_m1_stream.c src/core_m1_rx.c src/core_m1_params.c src/core_m1_controls.c src/core_m1_eq.c src/core_m1_signal.c src/core_m1_session.c src/core_m1_blocks.c src/core_m1_timing.c src/core_m1_sai.c src/core_m1_sai_bridge.c src/core_m1_codec.c src/core_m1_audio_diag.c src/core_m1_supervisor.c tests/core_m1_irq_runtime_test.c -lm -o build/core-m1/host-irq-runtime-test
+	build/core-m1/host-irq-runtime-test
