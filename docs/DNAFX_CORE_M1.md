@@ -280,3 +280,31 @@ The GD32 private image's 138-entry initialization-pair table at 0x08065224 was c
 ### Tests
 
 Eight C host suites and nine Python tests passed locally. New tests include 100,000 ordered bytes across two concurrently running host threads (20,000 canonical parameter frames), full ring, wraparound, tick order, parser and hardware-fault latching, simulated receive status/error and FIFO below watermark, and an opaque 2048-byte bulk payload spanning many queue drains. RX test passes UBSan. No real IRQ priority, hardware throughput or latency benchmark; thread stress is not a proof of target real-time behavior. The ARM layout check now includes an eighth object; the ring has no static global allocation in the partial image, so its future allocation is additional RAM. No bootable firmware, stock bytes or flashing.
+
+## M1 follow-up — parameter observation (F3–F6)
+
+Previous revision f813cf1d9055cc3bee65691f49e47afb4d4c7671 passed [CI run 51293389224](https://github.com/hetyus/OpenDNAfx/actions/runs/51293389224), including the eight-object ARM partial-link layout and bootable-output rejection.
+
+### Independent MCU-to-DSP field correlation
+
+Additional private-image disassembly proves more than the earlier identifier-table match. The GD32 routine at 0x0802859C selects the header key from the initialization table at 0x08065224, then its per-index cases load the preset data fields, encode and schedule transmission. The RT1052 dispatcher at 0x600197A0–0x600197C4 reconstructs the 16-bit value and branches by block, then the four handlers below independently store the corresponding fields.
+
+| Wire group | GD32 sender case code | RT1052 receiver case code | GD32 field offsets from 0x2000124A | RT1052 state offsets from 0x2000F5FC |
+|---|---|---|---|---|
+| F3 (GE AMP candidate) | 0x080288E2–0x08028984; 0x08028998 | 0x60019A8E–0x60019ADE | enable/type +22/+24; 82–87 +26…+36 | enable byte +22, selector halfword +24; 82–87 +26…+36 |
+| F4 (GE CAB candidate) | 0x080289AC–0x08028A32; 0x08028E66–0x08028E86 | 0x60019AE0–0x60019B14; 0x60019B48–0x60019B64 | enable/type +38/+40; 82–85 +42…+48; 86–87 read separately at 0x2000123E +2/+4 | enable byte +38, selector halfword +40; 82–87 +42…+52 |
+| F5 (GE gate candidate) | 0x08028A36–0x08028A94 | 0x60019B66–0x60019BA6 | enable/type +52/+54; 82–84 +56…+60 | enable byte +54, selector halfword +56; 82–84 +58…+62 |
+| F6 (GE EQ candidate) | 0x08028A98–0x08028BA6 | 0x60019BA8–0x60019C22 | enable/type +62/+64; 82–8A +66…+82 | enable byte +64, selector halfword +66; 82–8A +68…+84 |
+
+Offsets in this table are decimal; addresses and wire keys are hexadecimal. TBB tables were resolved as byte offsets multiplied by two, not disassembled as executable instructions. The matching stores establish 28 distinct handled keys (four paired enable/selector headers and 24 individually stored parameters), not 28 verified effect controls.
+
+* For each block the MCU reads a separate enable field and type field: sends wire value zero when disabled, otherwise type + 1. Its companion type-update case suppresses transmission while disabled. The DSP tests the **low seven bits** of the reconstructed value: zero clears its enable byte but leaves its previous selector halfword intact; nonzero sets enable and saves the full 16-bit wire value. Thus a received value such as 0x0080 is also treated as disabled by this handler; it is not evidence that such a type exists. No factory type enumeration or valid selector range established.
+* All remaining supported keys store a halfword directly, independently of enable state. The F6:88–8A sender additionally fills the high value byte with the value shifted right 14; the middle byte is the low eight bits of value shifted right 7 (not forcibly limited to seven bits). Do not impose a universal MIDI 7-bit payload constraint or clamp to 0–100. The pre-existing Core decoder matches the receiver's OR-and-truncate construction.
+* F4:E1 occurs in the GD32 initialization table, but its indexed path reaches the scheduling tail without a dedicated value load, and the RT1052 F4 dispatcher accepts only 81–87. It is not a verified parameter and must not mutate the observation state.
+* GE's bridge currently derives AMP gain/tone/master, gate units and CAB slot selection with assumed scalings. Its EQ handling only flattens the AMP tone settings when disabled, whereas Core has nine separately stored F6 values plus type selection. The receiver evidence proves independent storage, **not** the algorithm, knob names, units, allowed ranges, transfer functions or audible behavior. Do not equate GE's simplified mappings with Core or reuse its dB, ms, percentage, modulo-slot or EQ-flattening conversions without independent evidence (e.g. isolated panel captures or further DSP consumer analysis).
+
+### Compile-only candidate
+
+New core_m1_params.c/.h records an allowlisted F3–F6 diagnostic shadow from the existing stream/queue events. It retains raw 16-bit values, a seen bitmask (unknown versus observed zero), observed enable, and last enabled wire selector with its own validity flag. Disable retains the selector; an initial disable does not invent one. It deliberately adds no effect writes, preset activation, physical I/O, boot handshake, bulk parser, guessed scaling or initial factory defaults. Unknown keys and opaque bulk events are ignored. Contradictory header event metadata or a reported receive/framing fault invalidates the entire shadow and latches a fault. The caller must pass the receiver fault even when no event was produced, and check it before any future use; the diagnostic state is foreground-owned and is not an atomic audio-thread snapshot or a complete preset. No main/ISR integration exists.
+
+Nine C host suites and nine Python tests pass locally. New tests exhaust the sub-ID allowlist, exercise low-seven-bit enable semantics, preserved/unknown selector, zero-vs-unseen, 16-bit EQ values, independent per-block observations, ignored keys/bulk, inconsistent event metadata, transport fault and the actual queue/framer path with header-like bytes embedded in a 1536-byte bulk transfer. Nine Cortex-M7 objects are now included in the partial link; no executable, boot header, stock binary or flash operation.
