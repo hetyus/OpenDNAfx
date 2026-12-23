@@ -310,4 +310,40 @@ capture, not a simultaneous two-direction timing trace. Keep stock
 firmware untouched and do not send UART commands. Recovery backup remains
 outstanding.
 
+## Second bench observation — main-board RX (2026-12-23)
+
+The owner measured 3.3 V DC between the main-board RX and GND pads with
+stock device powered, then disconnected power, moved only the passive
+FT232RL RXD input from board TX to board RX, retained common GND, and kept
+the adapter TXD and supply lines disconnected. The same 115200 baud/8N1
+receive-only PowerShell method was used during a separate stock boot.
+
+Provided excerpt, parsed by explicit prefix and then four-byte boundaries:
+- 12 consecutive five-byte FB 86 polling requests at the start (60 bytes).
+- Following 112 bytes form 28 four-byte messages: one AA AA ready,
+  one AA 66 state=1, 25 AA 55 with FF state byte, one AA BB with state=1.
+  All end in 00. This agrees with the previous static evidence for AA AA,
+  AA 66 and AA 55, and adds a new observed AA BB family member.
+  The excerpt is 172 bytes; no timestamp or independent total-count output
+  supplied, so do not equate it with the complete 30 s capture.
+- AA AA ready is physically observed as predicted, not just inferred.
+  Meaning and required timing of repeated AA 55 and AA BB remain unresolved;
+  do not generate or suppress them in target code by guessing.
+- Startup poll frames appearing on the nominal RX pad are unexpected for an
+  isolated DSP-to-MCU UART output. Possibilities include a boot-time
+  shared/echoed signal path or acquisition/wiring details. The first
+  observation was a different boot, and the excerpts are not synchronized.
+  This is NOT proof of a half-duplex electrical bus, short, mux function,
+  or response to any exact poll. Confirm probe connection and observe
+  repeatability before assigning physical routing.
+
+The next step is to confirm that the stock unit booted and operates
+normally on its panel with passive capture attached. If so, later
+controlled single-action captures (e.g. observed change of one existing
+panel parameter) and read-only review of the private GD32/DSP dispatch
+are preferable to sending speculative commands. Further investigation
+should preserve separate four-/five-byte stream interpretations and
+unresolved AA BB semantics. No target code change, raw trace, factory
+content, newly linked firmware, flash or debug attach.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
