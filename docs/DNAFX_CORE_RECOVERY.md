@@ -211,4 +211,46 @@ unpowered reference-ground/continuity check; no powered clip/probe
 connection or programming until target orientation, levels and wiring are
 verified. No change to code, CI or execution permissions.
 
+## U10 close-up — separate main-board serial NOR candidate (2026-12-23)
+
+The subsequent close-up (rotated for examination) shows the XinCore logo,
+a partly soft `25?40A-104GIP` marking, and the U10 designator, eight-pin
+package and four labelled pads **CS, CLK, MOSI, MISO** immediately adjacent.
+This resolves the earlier uncertainty about the class of part: a separate
+main-board serial-flash device is strongly supported by both part markings
+and nearby SPI legends. The most likely type is **XinCore XC25F40A** (4 Mbit,
+512 KiB). The photo does not unambiguously resolve the letter in 25?40A;
+exact part number and density require electronic confirmation. No original
+XinCore datasheet for this exact suffix was located. A
+[programmer supported-device list](https://falcon-denshi.co.jp/wp/wp-content/uploads/ALL200G_20260213.pdf)
+lists XinCore XC25F40A-xGxx, and a
+[separate teardown](https://tomverbeure.github.io/2019/10/03/Pixel-Purse.html)
+documents the similarly marked XinCore F40A-104GIP as 4 Mbit.
+These are secondary corroboration, not authorization to substitute another
+vendor's flash algorithm or voltage. No measured pin correspondence, bus
+ownership, supply, JEDEC ID or actual storage usage yet. The pads are not
+a validated programmer hookup.
+
+### Ordinary nonvolatile array inventory
+| Target | Expected raw array length | Status |
+| --- | ---: | --- |
+| DSP module U3 W25Q32JV | 0x400000 (4 MiB) | Physically identified, not read |
+| GD32F303RET6 internal flash | 0x80000 (512 KiB) | Manufacturer-rated capacity; not read, 32 KiB boot area absent from update |
+| Main board U10 XinCore candidate | 0x80000 (512 KiB) | Probable capacity only; not read |
+| Total if U10 confirmed | 0x500000 (5 MiB) | Three independent arrays, not a combined file |
+
+GD32 capacity reference:
+[GigaDevice GD32F303xx datasheet Rev 3.1, ordering table](https://www.gd32mcu.com/data/documents/datasheet/GD32F303xx%20Datasheet%20Rev3.1.pdf).
+This inventory excludes separate device security/OTP/option/configuration
+areas and is not proof of a complete restorable device. No attempt to read
+or modify security/fuses is called for. Do not combine files, pad the update
+or presume U10 contains only user presets. It may contain settings, calibration,
+assets or other data; contents and ownership need independent evidence.
+Keep all three original arrays private; before considering any writes,
+review independent repeated read-only acquisition and verification for
+each relevant array, including the missing boot area and U10. The existing
+DSP-specific 4 MiB checker is not a checker for the GD32 or U10, and its
+geometry must not be changed based on U10. No firmware or workflow change,
+no photographs/binaries published, no device access performed.
+
 Current gate: **no flash, no runnable image, no hardware action**.
