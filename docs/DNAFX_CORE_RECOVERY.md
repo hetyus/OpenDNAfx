@@ -253,4 +253,61 @@ DSP-specific 4 MiB checker is not a checker for the GD32 or U10, and its
 geometry must not be changed based on U10. No firmware or workflow change,
 no photographs/binaries published, no device access performed.
 
-Current gate: **no flash, no runnable image, no hardware action**.
+## First real bench observation — passive UART (2026-12-23)
+
+Owner measurements on the HB80_MAIN_V02/C052_V05:
+- FT232RL USB–TTL adapter set to 3.3 V; TXD idle to GND measured 3.27 V.
+- Unpowered main PCB UART GND to main PCB SWD GND continuity confirmed;
+  module CON2 second hole from square pad also has GND continuity.
+  This confirms only these reference-ground points, not full CON2 pinout.
+- Powered factory device main-board UART TX to GND measured 3.3 V using a
+  multimeter (idle/DC, not an oscilloscope or signal-integrity measurement).
+- UART holes fitted with header pins by owner; no adjacent TX/RX/GND shorts
+  reported in unpowered check. FT232RL recognized by Windows as COM15,
+  VID 0403/PID 6001. Only adapter GND and RXD connected to board UART GND
+  and TX respectively; adapter TXD/VCC/control lines left disconnected.
+- Owner ran a receive-only Windows PowerShell serial reader with nominal
+  115200 baud, 8N1, before switching on the stock device. No bytes sent to
+  the target. Provided output excerpt contains exactly 500 bytes, 100
+  aligned five-byte headers, of which the first 13 are exact FB 86 polling
+  requests; the remaining 87 are other control/parameter headers.
+  All first/second bytes have bit 7 set, and all value bytes are
+  seven-bit-clean. No bulk or SAI-change header appears in this excerpt.
+  It is consistent with the previously analyzed GD32-to-DSP startup path;
+  the electrical net endpoint and reverse response have not been independently
+  demonstrated. Do not infer poll timing, absence of data outside the excerpt,
+  full stream integrity, or a particular stock response from this untimestamped
+  capture. No raw owner capture included here.
+
+### Offline replay against present M1 code (local only)
+The existing C decoder, stream framer, parameter observer and import-domain
+reporter were compiled for the host with warnings as errors and fed this
+privately held 500-byte excerpt. All 100 headers classified PARAMETER, 13
+matched the poll, all 500 bytes consumed with no framing fault or incomplete
+tail. The observer recorded 30 updates and intentionally ignored 70 headers
+outside its four supported observation groups. Every currently supported
+parameter slot was seen:
+
+| Group | seen mask | enabled | missing | outside import | below panel minimum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| F3 | 0x007F | yes | 0 | 0 | 0 |
+| F4 | 0x007F | yes | 0 | 0 | 0 |
+| F5 | 0x000F | no | 0 | 0 | 0 |
+| F6 | 0x03FF | no | 0 | 0 | 0 |
+
+Synthetic equal timestamps were used because the capture has none. This is
+a real-byte offline parser/observer check, not an IRQ timing test or real
+M1 execution. Observed active groups do NOT imply amp/cab DSP effect
+implementation or hardware permission; existing unsupported-selector,
+mute and recovery gates remain intact. No raw trace, preset values, vendor
+binary or test executable added to GitHub. No new code/CI change.
+
+Next observation: verify the main-board RX idle voltage and then, only with
+both devices unpowered during rewiring and no FTDI TX/VCC connection,
+passively sample **board RX via adapter RXD** to look for reciprocal
+four-byte response frames (especially AA AA). This is a separate boot
+capture, not a simultaneous two-direction timing trace. Keep stock
+firmware untouched and do not send UART commands. Recovery backup remains
+outstanding.
+
+Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
