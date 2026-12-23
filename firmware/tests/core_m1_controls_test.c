@@ -63,18 +63,30 @@ int main(void)
     assert(a.gain==10 && a.bass==20 && a.mid==30 && a.treble==40 && a.presence==50 && a.master==60);
     assert(a.gain_fraction>0.0999f && a.gain_fraction<0.1001f);
     assert(a.master_fraction>0.5999f && a.master_fraction<0.6001f);
-    /* Synthetic full sweep after the stock panel confirmed F3:82 and 0..100. */
-    for (unsigned direction=0; direction<2; ++direction) {
-        for (unsigned i=0; i<=100; ++i) {
-            uint16_t value = (uint16_t)(direction ? 100-i : i);
-            record(&s,0xf3,0x82,value);
-            assert(s.group[0].raw[1]==value);
-            assert(core_control_report(&s,0xf3,&r));
-            assert(!r.missing && !r.outside_import && !r.below_panel_min && !r.retained_selector_invalid);
-            assert(core_control_amp_view(&s,&a) && a.enabled && a.type_known && a.type_index==64);
-            assert(a.gain==value && a.bass==20 && a.mid==30 && a.treble==40 && a.presence==50 && a.master==60);
-            float expected=(float)value/100.0f;
-            assert(a.gain_fraction>expected-0.00001f && a.gain_fraction<expected+0.00001f);
+    /* Synthetic full sweeps for the typed AMP fields; physical
+     * panel sweeps currently confirm Gain and Bass, not every field. */
+    for (unsigned field=0; field<6; ++field) {
+        uint16_t expected[6] = {10,20,30,40,50,60};
+        for (unsigned n=0; n<6; ++n)
+            record(&s,0xf3,(uint8_t)(0x82+n),expected[n]);
+        for (unsigned direction=0; direction<2; ++direction) {
+            for (unsigned i=0; i<=100; ++i) {
+                uint16_t value = (uint16_t)(direction ? 100-i : i);
+                expected[field]=value;
+                record(&s,0xf3,(uint8_t)(0x82+field),value);
+                assert(core_control_report(&s,0xf3,&r));
+                assert(!r.missing && !r.outside_import && !r.below_panel_min && !r.retained_selector_invalid);
+                assert(core_control_amp_view(&s,&a) && a.enabled && a.type_known && a.type_index==64);
+                const uint8_t actual[6] = {a.gain,a.bass,a.mid,a.treble,a.presence,a.master};
+                for (unsigned n=0; n<6; ++n) {
+                    assert(s.group[0].raw[1+n]==expected[n]);
+                    assert(actual[n]==expected[n]);
+                }
+                float gain=(float)expected[0]/100.0f;
+                float master=(float)expected[5]/100.0f;
+                assert(a.gain_fraction>gain-0.00001f && a.gain_fraction<gain+0.00001f);
+                assert(a.master_fraction>master-0.00001f && a.master_fraction<master+0.00001f);
+            }
         }
     }
     record(&s,0xf3,0x81,0);
