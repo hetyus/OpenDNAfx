@@ -3,7 +3,7 @@
 The recovery gate in [DNAFX_CORE_RECOVERY.md](DNAFX_CORE_RECOVERY.md)
 remains closed to writes. Both RT1052 flash dumps match; restoration has
 not been demonstrated. The read-protected GD32 must remain untouched.
-The next bench action is evidence gathering for a future volatile-only
+The bench action below gathered evidence for a future volatile-only
 diagnostic, **not** loading or running an M1 image.
 
 ## Hardware precautions
@@ -66,9 +66,38 @@ Prior geometry and caveats are in [RAM initialization groundwork](DNAFX_CORE_RAM
 Synthetic Python and Tcl mock tests exercise strict framing, register
 whitelist, incomplete read, geometry and conservative discrepancy
 checks. The Tcl mock is not Jim Tcl/OpenOCD or a physical SWD transport
-test. No hardware evidence has yet been obtained for these ten
-registers in one snapshot. Neither firmware nor flash content changes.
-The next decision after actual readback is whether a small isolated RAM
-test can be placed with demonstrated ownership, quiescence, cache
-coherence and a stock-recovery path, or whether a different route is
-needed. No free RAM is inferred from the stock image's copied ranges.
+test. The first physical ten-register read completed successfully through
+the equivalent inline OpenOCD command (not the framed cfg output).
+No explicit flash or RAM write was requested.
+
+## Physical observation (2026-12-24, local date)
+
+The user reported a successful 100 kHz native GPIO SWD attachment,
+DPIDR 0x0bd11477, Cortex-M7 r1p1 and examination success, followed by
+these values and `shutdown command invoked`:
+
+| Register | Observed value |
+| --- | --- |
+| CPUID | 0x411fc271 |
+| VTOR | 0x00000000 |
+| CCR | 0x00070200 |
+| CPACR | 0x00f00000 |
+| MPU_CTRL | 0x00000005 |
+| ITCMCR | 0x00000051 |
+| DTCMCR | 0x00000051 |
+| GPR14 | 0x00aa0000 |
+| GPR16 | 0x00200007 |
+| GPR17 | 0x5ffaaaaa |
+
+The ten transcribed values pass the offline `assess` consistency checks;
+the inline log is not the framed parser format and was not passed off
+as a framed capture. The actual configured bank assignment confirms
+128 KiB ITCM, 320 KiB DTCM and 64 KiB OCRAM (GPR16 bit 2 selects GPR17).
+Both TCM enable bits are set, I-cache and D-cache are enabled, CP10/11
+have full access, and MPU is enabled. The TCM size codes are both 10;
+these are not evidence of additional backed RAM. VTOR remains zero.
+No free scratch range, cache coherence or safe execution context is
+proved. The post-probe functional check is pending; the next action is
+to confirm normal operation before further debugging. Flash writes,
+RAM upload, halt and reset remain unapproved. No free RAM is inferred
+from the stock image's copied ranges.
