@@ -56,8 +56,10 @@ static void capture(core_sai_diag_t *s, unsigned port, unsigned slot)
     if (mag > s->peak[port][slot]) s->peak[port][slot] = mag;
 }
 
-core_sai_result_t core_sai_service(core_sai_diag_t *s, unsigned index)
+core_sai_result_t core_sai_service_capture(core_sai_diag_t *s,unsigned index,
+    core_sai_capture_batch_t *batch)
 {
+    if (batch) batch->count=0;
     if (!s || !s->read || !s->write || index > 1) return CORE_SAI_BAD_ARG;
     if (!s->armed || s->fault != CORE_SAI_OK) return CORE_SAI_DISABLED;
     if (index == 0) ++s->leader_irqs; else ++s->peer_irqs;
@@ -108,8 +110,26 @@ core_sai_result_t core_sai_service(core_sai_diag_t *s, unsigned index)
         for (unsigned p = 0; p < 2; ++p) {
             capture(s,p,0);
             capture(s,p,1);
+            if (batch) {
+                batch->raw[i][p][0]=s->raw_last[p][0];
+                batch->raw[i][p][1]=s->raw_last[p][1];
+            }
         }
         ++s->rx_pairs;
     }
-    return sample_flags(s);
+    e=sample_flags(s);
+    if (!e && batch) batch->count=pairs;
+    return e;
+}
+
+core_sai_result_t core_sai_service(core_sai_diag_t *s,unsigned index)
+{
+    return core_sai_service_capture(s,index,0);
+}
+
+void core_sai_abort(core_sai_diag_t *s)
+{
+    if (s && s->armed && s->write) {
+        (void)stop(s,s->fault==CORE_SAI_OK?CORE_SAI_EXTERNAL:s->fault);
+    }
 }
