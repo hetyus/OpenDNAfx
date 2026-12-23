@@ -421,4 +421,34 @@ Prioritize a controlled AMP model change (record both panel model
 names) and selector/bypass behavior instead of collecting exhaustive
 sweeps of every continuous parameter. No raw excerpt published.
 
+## Sixth bench observation — F4 selector and parameter bursts (2026-12-23)
+
+After requesting an AMP model change, the owner supplied another
+untimestamped passive excerpt. The actual headers belong exclusively
+to F4, previously identified in static analysis as the CAB block.
+The panel label/action and individual model names were not supplied;
+the observation does not yet physically confirm that label.
+
+Manual grouping of the excerpt gives 1,920 bytes, 384 aligned five-byte
+frames in 64 consecutive six-header bursts. Every burst has two
+identical F4:81 selector headers followed by F4:82, :83, :84, :85 in
+that order. The selectors cover every integer from 1 through 26;
+the sequence includes a 1-to-26 wrap and reverse transition, but this
+is NOT proof of the complete selector range, model count or menu order.
+The observed value ranges of :82 through :85 are respectively 0..4,
+0..9, 2..35 and 25..95, inside the existing import envelope. No :86,
+:87, :E1, F3 header or zero selector in this excerpt.
+
+Repeated selector values need not imply unchanged associated parameters:
+selector 8 and selector 13 each appeared with more than one distinct
+parameter tuple. Do not deduplicate all subsequent updates, cache only
+one tuple per selector, or infer that the first two frames are a
+request/acknowledgement pair. No timing data, reverse direction,
+exact model mapping or DSP execution established. Existing observation
+code remains unchanged; do not infer atomic preset commit boundaries
+from this one capture. No raw excerpt, preset values or binary published.
+
+Next: confirm which panel block was changed, then capture an individual
+AMP model (not CAB) change with displayed model names, still receive-only.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
