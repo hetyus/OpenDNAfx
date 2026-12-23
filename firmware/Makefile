@@ -133,3 +133,6 @@ core-m1-host-test:
 
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1.c src/core_m1_ram_init.c src/core_m1_irq_runtime.c src/core_m1_stream.c src/core_m1_rx.c src/core_m1_params.c src/core_m1_controls.c src/core_m1_eq.c src/core_m1_signal.c src/core_m1_session.c src/core_m1_blocks.c src/core_m1_timing.c src/core_m1_sai.c src/core_m1_sai_bridge.c src/core_m1_codec.c src/core_m1_audio_diag.c src/core_m1_supervisor.c tests/core_m1_irq_runtime_test.c -lm -o build/core-m1/host-irq-runtime-test
 	build/core-m1/host-irq-runtime-test
+
+	python3 ../tools/test_core_dsp_snapshot.py
+
