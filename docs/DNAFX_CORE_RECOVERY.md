@@ -406,4 +406,19 @@ no raw trace or factory content published, no flash.
 Next controlled capture: change only Mid on the AMP panel, recording
 the before/after display values and maintaining the passive hookup.
 
+## Fifth bench observation — AMP F3:84 sweep (2026-12-23)
+
+The subsequent receive-only excerpt contains 435 bytes, comprising 87
+five-byte frames: three E4:80 zero-value frames and 84 F3:84 updates.
+The values descend from 49 to 0 and ascend to 100 (59 distinct values).
+Consistent with the previously requested Mid sweep and the inferred
+AMP Mid mapping, but the owner did not separately label this capture
+after a subsequent request for AMP model change. Confirm the panel
+control before marking the Mid label physically proven. No F3:81
+selector update appears. The six-field synthetic sweep compile-only
+CI run #26 completed successfully. No target code changes.
+Prioritize a controlled AMP model change (record both panel model
+names) and selector/bypass behavior instead of collecting exhaustive
+sweeps of every continuous parameter. No raw excerpt published.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
