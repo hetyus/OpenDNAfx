@@ -97,7 +97,9 @@ Both TCM enable bits are set, I-cache and D-cache are enabled, CP10/11
 have full access, and MPU is enabled. The TCM size codes are both 10;
 these are not evidence of additional backed RAM. VTOR remains zero.
 No free scratch range, cache coherence or safe execution context is
-proved. The post-probe functional check is pending; the next action is
-to confirm normal operation before further debugging. Flash writes,
-RAM upload, halt and reset remain unapproved. No free RAM is inferred
-from the stock image's copied ranges.
+proved. The owner confirmed normal stock operation after the probe. A separate
+short halt/register inspection/resume test is the next proposed gate;
+it may temporarily interrupt the DSP and does not establish RAM ownership.
+Keep audio disconnected, request no reset, flash write or RAM upload,
+and stop on any unexpected failure. No free RAM is inferred from the
+stock image's copied ranges.
