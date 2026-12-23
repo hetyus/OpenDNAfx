@@ -121,4 +121,55 @@ plan be considered. A photo cannot prove continuity, voltage, security state
 or backup capability. First hardware goal is identification and non-destructive
 read access, not booting M1. No target code or workflow changes in this update.
 
+## New owner photographs — confirmed component population (2026-12-23)
+
+The subsequent nine photographs include the main PCB with the socketed
+C052_V05 module removed and the module underside. The identification items
+above are historical; this section supersedes the earlier uncertainty about
+part identities, not the electrical/recovery gate.
+
+| Location | Readable marking / observation | Result |
+| --- | --- | --- |
+| Main PCB U22 | AKM 4619VN / 303A | AK4619VN codec physically identified; confirms the register-map inference in the M1 log. |
+| Module underside U3 | Winbond 25Q32JVSIQ / 2427; 8-pin SOIC | W25Q32JVSSIQ (top-side marking per Winbond ordering table), 32 Mbit = 4,194,304 bytes, 2.7–3.6 V specified supply range; matches the factory FCB A1 capacity. |
+| Module underside | SGM5018 | Quad SPDT analog switch; function, select signals, and physical mute behavior remain unknown. Do not equate this switch with mute. |
+| DSP module CON2 | Seven holes with adjacent 3V3, GND, TMS, TCK, RST, TX, RX legend; square end pad visible | Candidate SWD and UART/debug header; apparent legend order is not continuity-verified pin numbering. |
+| Main PCB | Separate GND/RX/TX and 3V3/GND/SWDIO/SWCLK holes | Electrically unverified; separate candidates, not evidence that UARTs are connected to one another. |
+| Main PCB below the socket | U10 (8-pin IC) and labelled CLK/MOSI/MISO test points; VCC3_3V, +3V3_OUT, +RST markings also visible | Possible additional SPI storage or peripheral; U10 type, net membership and contents not established. Do not confuse this IC with module U3. |
+| Module/main PCB interface | Two dual-row socket connectors | Module is removable, not soldered directly to main PCB. No connector pinout or standalone power/operation model has been established. |
+
+References: [Winbond W25Q32JV datasheet, Rev I, sections 7.1 and 10 (ordering and top-side marking)](https://media.digikey.com/pdf/Data%20Sheets/Winbond%20PDFs/W25Q32JV_RevI_5-4-21.pdf);
+[AKM AK4619VN](https://www.akm.com/eu/en/products/audio/audio-codec/ak4619vn/);
+[SGMICRO SGM5018](https://www.sg-micro.com/product/SGM5018);
+[NXP RT1050 hardware development guide](https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/imxrt/23845/1/MIMXRT105060HDUG.pdf).
+
+**Impact on M1:** The existing 4 MiB offline backup geometry and AK4619VN
+register-map profile agree with the populated parts. No code change is needed
+for these two facts. The expected JEDEC ID for the photographed IQ flash
+variant is EF 40 16, an *expected* value only until independently read from
+the physical device. No actual JEDEC ID, physical flash bus wiring, supply
+voltage, codec response, SAI routing or clock rate has been measured.
+The photo evidence does not satisfy runtime codec identity/clock/mute gates.
+Retain the existing two-read full-range comparison and all failure guards.
+The update package still has an unknown remainder and omits the GD32 bootloader;
+main-board SPI storage may also need preservation once identified.
+
+**Bench sequence, not a connection instruction:** inventory available
+multimeter/debugger, confirm module orientation and seating before any power,
+review passive continuity/reference-ground identification while unpowered
+and verify actual voltage before selecting a compatible probe. Establish
+read-only debug access (prefer a supported RT1052 SWD path) and verify
+device and flash identity without automatic flash initialization, erase,
+unlock, option-byte, status-register or fuse changes. An attach/reset/halt,
+even without programming, can disrupt running firmware, so review the exact
+tool and method first. If the debug route is unavailable, review other
+read-only acquisition methods separately; do not power the removed module
+or connect a clip/programmer arbitrarily. No flash-write permission follows
+from a successful probe or backup. A clearer U10/adjacent test-point photo
+would be useful if the board is still open; do not reopen solely for that
+photo until its need is established.
+
+No factory bytes, owner photographs, executable image or hardware operation
+are included in this documentation change.
+
 Current gate: **no flash, no runnable image, no hardware action**.
