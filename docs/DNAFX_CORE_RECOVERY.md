@@ -568,4 +568,60 @@ path, read-only backup and gated hardware bring-up plan. If more protocol
 evidence is necessary, use narrowly chosen observations, not exhaustive
 model sweeps.
 
-Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
+Current gate at this historical UART-only milestone: **no flash, no runnable image**. The later bench work below establishes a separately reviewed SWD read-only acquisition path; it does not authorize programming.
+
+## Eleventh bench observation — DSP SWD recovery acquisition (2026-12-23)
+
+The owner used a Raspberry Pi **3 Model B** (not B+), running Raspberry Pi OS
+Lite 32-bit / Raspbian 13 Trixie from a USB drive, and OpenOCD
+`0.12.0+dev-snapshot (2026-02-16-16:07)`. The original update and the two
+physical reads remain private. All observations refer to the photographed
+HB80_MAIN_V02 / C052_V05 unit, not every Core revision.
+
+- The owner measured 3.3 V at the module reference supply, fitted the
+  header, and confirmed common ground and no signal shorts with power off.
+  Both units retained their own power supplies. No power or reset wire was
+  connected to the probe; the stock panel booted normally.
+- The installed `interface/raspberrypi-native.cfg` sources
+  `raspberrypi-gpio-connector.cfg`. Its SWD configuration uses BCM11
+  (physical pin 23) for SWCLK/TCK and **BCM8 (physical pin 24)** for
+  SWDIO/TMS, not the deprecated BCM25/pin 22 mapping. Physical pin 6
+  supplied common GND to module CON2. This mapping was confirmed by
+  successful communications; do not apply it to a different adapter
+  configuration without checking that configuration first.
+- At 100 kHz, with `transport select swd`, `reset_config none`, and no
+  flash driver, first DAP-only examination returned DPIDR 0x0BD11477.
+  A subsequent generic Cortex-M target on ADIv5 AP 0 examined successfully:
+  Cortex-M7 r1p1, 8 breakpoints and 4 watchpoints, CPUID 0x411FC271.
+  The observed VTOR was 0x00000000, **not** the XIP vector location.
+  Static startup scatter evidence includes an ITCM copy to address zero;
+  the observed VTOR alone does not establish the running vector contents
+  or prove this is its explanation.
+- Non-destructive XIP reads returned the expected FlexSPI configuration
+  header and the MSP/reset vector at 0x60002000, consistent with the
+  private v1.0.0 analysis. No flash bank, target reset, halt, erase, unlock,
+  security/fuse operation, RAM loader or program command was issued.
+  Debug initialization itself is not a guarantee of zero runtime effects.
+- Two separately invoked `dump_image` operations each read exactly
+  0x400000 bytes beginning at XIP address 0x60000000 at 100 kHz.
+  Both completed; the owner reported exact sizes of 4,194,304 bytes,
+  equal SHA-256 digests, and successful whole-file `cmp`.
+  Both files were transferred privately to a separate Windows machine;
+  SHA-256 of each transferred file matched its source digest.
+- The Windows SHA-256 calculated over exactly the first 0xBEE00 bytes
+  of the first acquisition equals the previously recorded private v1.0.0
+  DSP region digest in [M1 engineering log](DNAFX_CORE_M1.md).
+  This authenticates the known update interval against our prior static
+  reference; the remaining 3,412,480-byte range is not authenticated by that
+  package. The full-array equality establishes repeatability of reads
+  over the mapped address range, not a physical JEDEC ID or independent
+  direct SPI read. The full private dump digest and images are not published.
+
+Current status: **DSP XIP acquisition and private off-device copy verified
+by reported full-file equality and update-prefix SHA-256 match. Restoration
+not tested.** The offline checker's full structural and tail check remains
+to be run with the actual private extracted reference. GD32 internal and
+main-board U10 acquisition remain outstanding. Keep all original backups
+private and retain them off the target. No permission to flash or to execute
+M1 follows from this result. No target code, CI or binary changes.
+
