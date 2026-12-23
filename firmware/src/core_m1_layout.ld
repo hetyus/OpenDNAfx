@@ -22,5 +22,7 @@ SECTIONS {
   ASSERT(SIZEOF(.forbidden) == 0, "Core audit forbids boot/vectors/external RAM")
   ASSERT(SIZEOF(.ramfunc) <= LENGTH(ITCM), "Core ITCM budget exceeded")
   ASSERT(SIZEOF(.data) + SIZEOF(.bss) + 16K <= LENGTH(DTCM), "Core DTCM/stack budget exceeded")
-  ASSERT(SIZEOF(.text) + SIZEOF(.ARM.exidx) + SIZEOF(.ramfunc) + SIZEOF(.data) + 256 <= LENGTH(XIP), "Core XIP envelope exceeded")
+  /* Reserve future aligned vector window (1024 B), hold/startup allowance
+     (64 B, provisional) and existing LMA/alignment margin (256 B). */
+  ASSERT(SIZEOF(.text) + SIZEOF(.ARM.exidx) + SIZEOF(.ramfunc) + SIZEOF(.data) + 1024 + 64 + 256 <= LENGTH(XIP), "Core XIP envelope exceeded")
 }

@@ -10,7 +10,9 @@ DTCM_START, DTCM_END = 0x20000000, 0x20050000
 STACK_RESERVE = 0x4000
 # .ramfunc and .data also consume future XIP load storage. There is no actual
 # LMA arrangement in this relocatable audit. Alignment margin is provisional.
-XIP_MARGIN = 256
+VECTOR_RESERVE = 1024
+STARTUP_RESERVE = 64  # provisional hold-code/alignment, not final reset size
+XIP_MARGIN = 256 + VECTOR_RESERVE + STARTUP_RESERVE
 RANGES = {
     ".text": (XIP_START, XIP_END),
     ".ARM.exidx": (XIP_START, XIP_END),
@@ -74,6 +76,7 @@ def audit(data, *, require_arm=True):
         raise ValueError("future XIP load budget exceeded")
     return {"sections": used, "xip_estimated_bytes": total,
             "xip_provisional_budget_bytes": XIP_END-XIP_START,
+            "xip_provisional_extra_reserve_bytes": XIP_MARGIN,
             "dtcm_stack_reserved_bytes": STACK_RESERVE}
 
 

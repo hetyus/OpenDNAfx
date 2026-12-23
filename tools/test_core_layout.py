@@ -35,6 +35,7 @@ class TestLayout(unittest.TestCase):
         result = audit(data, require_arm=False)
         self.assertGreater(result["sections"][".ramfunc"], 0)
         self.assertGreaterEqual(result["sections"][".bss"], 4096)
+        self.assertEqual(result["xip_provisional_extra_reserve_bytes"], 1344)
         with self.assertRaises(ValueError):
             audit(data)  # host ELF is rejected in ARM mode
 
@@ -45,6 +46,10 @@ class TestLayout(unittest.TestCase):
 
     def test_oversized(self):
         self.link("char a[320*1024];", fail="Core DTCM/stack budget exceeded")
+
+    def test_vector_reserve(self):
+        # Would fit the previous 256 B margin but not the new 1344 B margin.
+        self.link("const char a[0xBCE00-1024]={1};", fail="Core XIP envelope exceeded")
 
     def test_orphan(self):
         data = self.link("int f(void){return 1;} int a=1;")

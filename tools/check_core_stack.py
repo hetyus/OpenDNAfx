@@ -7,7 +7,7 @@ UNITS = (
     "main", "core_m1", "core_m1_i2c", "core_m1_sai", "core_m1_codec",
     "core_m1_audio_diag", "core_m1_stream", "core_m1_rx", "core_m1_params",
     "core_m1_controls", "core_m1_eq", "core_m1_signal", "core_m1_session",
-    "core_m1_blocks", "core_m1_timing", "core_m1_sai_bridge", "core_m1_supervisor",
+    "core_m1_blocks", "core_m1_timing", "core_m1_sai_bridge", "core_m1_supervisor", "core_m1_ram_init",
 )
 # Include every emitted frame in these units (including control preparation,
 # not just the hot path). In the absence of recursion this overcounts
