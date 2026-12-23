@@ -15,7 +15,7 @@ typedef struct {
 typedef enum {
     CORE_SAI_BRIDGE_OK, CORE_SAI_BRIDGE_NOT_ARMED, CORE_SAI_BRIDGE_ARGUMENT,
     CORE_SAI_BRIDGE_PRECONDITION, CORE_SAI_BRIDGE_SAI_FAULT,
-    CORE_SAI_BRIDGE_BLOCK_FAULT, CORE_SAI_BRIDGE_TIMING
+    CORE_SAI_BRIDGE_BLOCK_FAULT, CORE_SAI_BRIDGE_TIMING, CORE_SAI_BRIDGE_EXTERNAL
 } core_sai_bridge_result_t;
 
 typedef struct {
@@ -57,3 +57,7 @@ core_sai_bridge_result_t core_sai_bridge_irq(core_sai_bridge_t *b,unsigned index
 int core_sai_bridge_snapshot(const core_sai_bridge_t *b,
     const core_sai_bridge_conditions_t *c,uint32_t observed_ms,
     core_audio_sai_snapshot_t *out);
+
+/* Terminal external stop. Same serialized owner/critical-section contract
+ * as IRQ. No codec writes, clock changes or auto-restart. */
+void core_sai_bridge_abort(core_sai_bridge_t *b);

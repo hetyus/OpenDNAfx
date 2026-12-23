@@ -1,4 +1,4 @@
-#include "core_m1_sai_bridge.h"
+#include "core_m1_supervisor.h"
 #include "core_m1_audio_diag.h"
 #include "core_m1_i2c.h"
 
@@ -13,14 +13,14 @@
 _Alignas(32) core_session_t core_budget_session;
 _Alignas(32) core_blocks_t core_budget_blocks;
 _Alignas(32) core_sai_bridge_t core_budget_sai_bridge;
-_Alignas(32) core_audio_diag_t core_budget_audio_diag;
+_Alignas(32) core_supervisor_t core_budget_supervisor;
 _Alignas(32) core_i2c_t core_budget_i2c;
 _Alignas(32) core_codec_conditions_t core_budget_codec_conditions;
 _Alignas(32) core_audio_sai_snapshot_t core_budget_sai_snapshot;
 
 _Static_assert(sizeof(core_budget_session)+sizeof(core_budget_blocks)+
     sizeof(core_budget_sai_bridge)+
-    sizeof(core_budget_audio_diag)+
+    sizeof(core_budget_supervisor)+
     sizeof(core_budget_i2c)+sizeof(core_budget_codec_conditions)+
     sizeof(core_budget_sai_snapshot)+7u*31u<=16384u,
     "CPU-side diagnostic state exceeds provisional 16 KiB reservation");

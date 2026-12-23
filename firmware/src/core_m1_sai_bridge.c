@@ -145,3 +145,8 @@ int core_sai_bridge_snapshot(const core_sai_bridge_t *b,
         .tx_pairs=b->sai.tx_pairs,.rx_pairs=b->sai.rx_pairs};
     return 1;
 }
+
+void core_sai_bridge_abort(core_sai_bridge_t *b)
+{
+    (void)fail(b,CORE_SAI_BRIDGE_EXTERNAL);
+}
