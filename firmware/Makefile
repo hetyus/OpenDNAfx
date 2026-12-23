@@ -44,11 +44,12 @@ core-m1-check:
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_sai.c -o build/core-m1/core_m1_sai.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_codec.c -o build/core-m1/core_m1_codec.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_audio_diag.c -o build/core-m1/core_m1_audio_diag.o
+	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_stream.c -o build/core-m1/core_m1_stream.o
 	@echo "Core M1 compile-only; no bootable firmware produced."
 
 # Relocatable only: audit section budgets, no executable or boot header.
 core-m1-layout-check: core-m1-check
-	$(LD) -r -T src/core_m1_layout.ld -Map=build/core-m1/layout.map -o build/core-m1/layout.o build/core-m1/main.o build/core-m1/core_m1.o build/core-m1/core_m1_i2c.o build/core-m1/core_m1_sai.o build/core-m1/core_m1_codec.o build/core-m1/core_m1_audio_diag.o
+	$(LD) -r -T src/core_m1_layout.ld -Map=build/core-m1/layout.map -o build/core-m1/layout.o build/core-m1/main.o build/core-m1/core_m1.o build/core-m1/core_m1_i2c.o build/core-m1/core_m1_sai.o build/core-m1/core_m1_codec.o build/core-m1/core_m1_audio_diag.o build/core-m1/core_m1_stream.o
 	python3 ../tools/check_core_layout.py build/core-m1/layout.o
 
 HOST_CC ?= cc
@@ -68,3 +69,5 @@ core-m1-host-test:
 	build/core-m1/host-codec-test
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1_codec.c src/core_m1_sai.c src/core_m1_audio_diag.c tests/core_m1_audio_diag_test.c -o build/core-m1/host-audio-diag-test
 	build/core-m1/host-audio-diag-test
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1.c src/core_m1_stream.c tests/core_m1_stream_test.c -o build/core-m1/host-stream-test
+	build/core-m1/host-stream-test
