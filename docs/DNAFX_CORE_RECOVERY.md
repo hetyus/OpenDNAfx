@@ -172,4 +172,43 @@ photo until its need is established.
 No factory bytes, owner photographs, executable image or hardware operation
 are included in this documentation change.
 
+## Main PCB reverse-side evidence (2026-12-23)
+
+Six further owner photographs show the panel-facing PCB side and the complete
+main-board silkscreen: **HB80_MAIN_V02 / 2024_02_20**. Combined with the
+C052_V05 module dated 2022_11_30, this identifies the photographed hardware
+revision; it does not establish that every GiT Core uses the same revision.
+
+| Designator / legend | Photo-based identification | Relevance / limitation |
+| --- | --- | --- |
+| U2 and U9 | HC595 markings, two 16-pin packages | 74HC595-family eight-bit serial-to-parallel output registers. LED/control expansion is plausible; output assignment, cascade, latch/enable wiring and controlling processor are unverified. |
+| U17 | CJT1117B, 5.0 | Nominal fixed 5 V linear regulator, not a measured rail. |
+| U401 | JRC 2100 / E03A | Consistent with NJM2100 dual op-amp; channel routing unknown. |
+| U25 | 33178 marking | Consistent with MC33178 dual low-noise op-amp; channel routing unknown. |
+| GND, +3V3 | Accessible labelled round test pads | Candidate digital ground and 3.3 V rail observation points; verify ground continuity and actual voltage before referencing any probe. |
+| +VAMP, -VAMP | Labelled analog supply pads | Do not assume values, symmetry, or compatibility with digital reference. |
+| GTIN, LOUT, ROUT | Labelled analog candidate points | Likely guitar input and stereo output nets. No measured levels, directions, routing or confirmed link to codec channels. |
+| Display footprint, switches, LEDs and encoders | Visible physical panel components | No GD32 GPIO/panel matrix assignment is inferred from proximity. |
+
+Component references: [74HC595 family](https://assets.nexperia.com/documents/data-sheet/74HC_HCT595.pdf),
+[CJT1117B regulator](https://datasheet.lcsc.com/datasheet/pdf/0c15768d2fc90dcc94c9943220733588.pdf),
+[NJM2100](https://www.nisshinbo-microdevices.co.jp/en/products/operational-amplifier/spec/?product=njm2100),
+[MC33178](https://www.onsemi.com/pdf/datasheet/mc33178-d.pdf).
+
+The analogue components do not establish the external mute mechanism or
+DSP GPIO2_IO31 function. The presence of HC595 registers does not justify
+changing an output or running a guessed latch sequence. Keep the existing
+GD32 firmware and M1 externally verified mute/clock gates unchanged. Future
+panel/analogue observations must be correlated with the private firmware
+and passive measurements, not inferred from component proximity alone.
+
+The earlier unidentified U10 is on the other PCB side, underneath the
+removable DSP module near the CLK/MOSI/MISO legends; these reverse-side photos
+do not resolve its marking. Further invasive disassembly is not needed for
+initial interface identification. Next bench step remains inventory of
+available measurement/debug tools, followed by a separately reviewed
+unpowered reference-ground/continuity check; no powered clip/probe
+connection or programming until target orientation, levels and wiring are
+verified. No change to code, CI or execution permissions.
+
 Current gate: **no flash, no runnable image, no hardware action**.
