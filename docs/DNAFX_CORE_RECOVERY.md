@@ -522,4 +522,50 @@ to compare whether F3:81, F4:81 and complete parameter groups appear
 together, rather than exhaustive individual panel sweeps. No target
 code change or flash; no raw capture published.
 
+## Tenth bench observation — preset selection (2026-12-23)
+
+The owner selected factory preset P001. The untimestamped excerpt contains
+325 bytes / 65 aligned five-byte headers, with counts:
+E2=1, FB=1, F0=6, F1=4, F3=8, F4=7, F5=4, F6=10,
+F7=8, F8=9, F9=6, E3=1. The first header is E2:80, value 1,
+and the last E3:88, value 256. They are candidate preset-related
+markers, not proven transaction boundaries or preset number encoding
+from this single example. Both F3:81 (AMP) and F4:81 (CAB) appear
+twice with the same enabled selector, followed by their parameter
+updates. This is the first controlled preset-selection correlation
+with both selector families, resolving their absence/presence in
+this specific action rather than explaining their routing in every
+individual panel edit.
+
+Privately replayed all 325 bytes through existing C framer, decoder,
+parameter observer and control views, compiled on host with C11 and
+warnings as errors. All 65 classified PARAMETER, 28 recorded in
+supported slots, 37 intentionally ignored by the four-group observer.
+No faults, bulk events, incomplete tail or out-of-domain values.
+The fixture is not published. Equal synthetic timestamps were used;
+this does not verify physical IRQ handling, traffic completeness,
+response timing, DSP or audio execution.
+
+| Group | seen | missing | enabled | outside import | below panel minimum |
+| --- | ---: | ---: | --- | ---: | ---: |
+| F3 | 0x007F | 0 | yes | 0 | 0 |
+| F4 | 0x001F | 0x0060 | yes | 0 | 0 |
+| F5 | 0x000F | 0 | no | 0 | 0 |
+| F6 | 0x03FF | 0 | no | 0 | 0 |
+
+An initially fresh observer has no F4:86/:87 system values from this
+excerpt (both were seen on earlier boot), so do not equate every
+preset change with a complete transport session reset or automatically
+invent zero values for those slots. Existing typed AMP view succeeds.
+The observer intentionally excludes other parameter families from its
+state and is not an implemented audio dispatcher. No new firmware logic,
+raw trace, factory binary, executable, or flash.
+
+Recommendation: stop exhaustive parameter sweeps. This is sufficient
+evidence for offline framing/observer compatibility for the tested
+actions, not permission to load firmware. Prioritize a verified recovery
+path, read-only backup and gated hardware bring-up plan. If more protocol
+evidence is necessary, use narrowly chosen observations, not exhaustive
+model sweeps.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
