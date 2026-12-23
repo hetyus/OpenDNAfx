@@ -378,4 +378,32 @@ capture, preset image or factory binary published.
 Next controlled capture: change only the AMP Bass parameter, noting its
 displayed before/after values, while continuing passive reception on TX.
 
+## Fourth bench observation — AMP Bass panel sweep (2026-12-23)
+
+Following the request to change only AMP Bass with the stock device
+powered and the existing receive-only TX connection, the owner supplied
+an untimestamped 445-byte excerpt. It comprises 89 aligned five-byte
+headers, with three initial E4:80 zero-value frames (semantics still
+unassigned) and 86 F3:83 updates. The decoded Bass values start at 49,
+decrease strictly to 0, and then increase strictly to 100, ending at
+100; 61 distinct values observed. This supports the previously inferred
+F3:83 Bass mapping and 0..100 wire range. The displayed starting and
+ending numbers were not separately reported. No inference about actual
+filter frequency, gain in dB, transfer function or UART timing.
+Mid, Treble, Presence and Master still require individual panel
+correlation.
+
+The synthetic host regression now exercises all six AMP parameter
+fields separately through every integer 0..100 and back (1,212 sweep
+updates), checking raw storage, typed control value, unchanged other
+fields and selector, valid report, and both normalized control
+fractions. This extension compiled under C11 with warnings as errors
+and passed locally. It is not physical validation of unmeasured
+parameters or audio behavior. Previous Gain-only compile-only CI
+run #25 completed successfully. No target firmware logic changed;
+no raw trace or factory content published, no flash.
+
+Next controlled capture: change only Mid on the AMP panel, recording
+the before/after display values and maintaining the passive hookup.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
