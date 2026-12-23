@@ -1,5 +1,6 @@
 #pragma once
 #include "core_m1_session.h"
+#include "core_m1_timing.h"
 
 /* Offline full-duplex block transport model, NOT an eDMA/SAI driver.
  * The 64-frame block and one-block processing window are replacement design
@@ -19,7 +20,7 @@ typedef struct {
 typedef enum {
     CORE_BLOCK_ERROR_NONE, CORE_BLOCK_ERROR_ARGUMENT, CORE_BLOCK_ERROR_SEQUENCE,
     CORE_BLOCK_ERROR_DEADLINE, CORE_BLOCK_ERROR_SESSION, CORE_BLOCK_ERROR_AUDIO,
-    CORE_BLOCK_ERROR_EXTERNAL
+    CORE_BLOCK_ERROR_EXTERNAL, CORE_BLOCK_ERROR_TIMING
 } core_block_error_t;
 typedef enum {
     CORE_BLOCK_PRIME, CORE_BLOCK_MUTED, CORE_BLOCK_OUTPUT, CORE_BLOCK_FAULT
@@ -37,6 +38,9 @@ typedef struct {
     uint32_t rx_seq, tx_seq;      /* each travels with its own slot */
     uint8_t tx_muted;
     core_block_wire_t rx,tx;
+    core_timing_read_t cycles;   /* immutable, optional, independently verified */
+    void *cycle_ctx;
+    core_timing_meter_t exchange_meter,work_meter; /* respective owners */
 } core_blocks_t;
 
 /* Requires separately initialized session and all owners quiesced.
@@ -44,6 +48,12 @@ typedef struct {
  * Route is explicit; repeated slot is permitted for deliberate mono. */
 int core_blocks_init(core_blocks_t *b,core_session_t *s,
     core_block_route_t route,uint32_t first_seq);
+/* Optional, before first exchange and only under full quiescence. Each
+ * owner reads only its own meter live; other readers require quiescence.
+ * Timing checks precede publication, not hardware scheduling guarantees.
+ * Invalid budget/callback fails closed; no counter register writes. */
+int core_blocks_enable_timing(core_blocks_t *b,const core_timing_budget_t *budget,
+    core_timing_read_t read,void *ctx);
 core_block_error_t core_blocks_error(const core_blocks_t *b);
 void core_blocks_external_fault(core_blocks_t *b);
 

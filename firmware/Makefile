@@ -35,9 +35,10 @@ clean:
 
 # Core M1 only compiles standalone objects. No stock header, link or binary.
 .PHONY: core-m1-check core-m1-host-test core-m1-layout-check
-CORE_M1_FLAGS = -DOPEN_DNAFX_CORE=1 -DCORE_M1_COMPILE_ONLY=1 -DNAM_MODE=0
+CORE_M1_FLAGS = -DOPEN_DNAFX_CORE=1 -DCORE_M1_COMPILE_ONLY=1 -DNAM_MODE=0 -fstack-usage
 core-m1-check:
 	@mkdir -p build/core-m1
+	rm -f build/core-m1/*.su
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/main.c -o build/core-m1/main.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1.c -o build/core-m1/core_m1.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_i2c.c -o build/core-m1/core_m1_i2c.o
@@ -52,12 +53,16 @@ core-m1-check:
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_signal.c -o build/core-m1/core_m1_signal.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_session.c -o build/core-m1/core_m1_session.o
 	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_blocks.c -o build/core-m1/core_m1_blocks.o
+	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_timing.c -o build/core-m1/core_m1_timing.o
+	$(CC) $(CFLAGS) $(CORE_M1_FLAGS) -c src/core_m1_budget.c -o build/core-m1/core_m1_budget.o
 	@echo "Core M1 compile-only; no bootable firmware produced."
 
 # Relocatable only: audit section budgets, no executable or boot header.
 core-m1-layout-check: core-m1-check
-	$(LD) -r -T src/core_m1_layout.ld -Map=build/core-m1/layout.map -o build/core-m1/layout.o build/core-m1/main.o build/core-m1/core_m1.o build/core-m1/core_m1_i2c.o build/core-m1/core_m1_sai.o build/core-m1/core_m1_codec.o build/core-m1/core_m1_audio_diag.o build/core-m1/core_m1_stream.o build/core-m1/core_m1_rx.o build/core-m1/core_m1_params.o build/core-m1/core_m1_controls.o build/core-m1/core_m1_eq.o build/core-m1/core_m1_signal.o build/core-m1/core_m1_session.o build/core-m1/core_m1_blocks.o
+	$(LD) -r -T src/core_m1_layout.ld -Map=build/core-m1/layout.map -o build/core-m1/layout.o build/core-m1/main.o build/core-m1/core_m1.o build/core-m1/core_m1_i2c.o build/core-m1/core_m1_sai.o build/core-m1/core_m1_codec.o build/core-m1/core_m1_audio_diag.o build/core-m1/core_m1_stream.o build/core-m1/core_m1_rx.o build/core-m1/core_m1_params.o build/core-m1/core_m1_controls.o build/core-m1/core_m1_eq.o build/core-m1/core_m1_signal.o build/core-m1/core_m1_session.o build/core-m1/core_m1_blocks.o build/core-m1/core_m1_timing.o build/core-m1/core_m1_budget.o
 	python3 ../tools/check_core_layout.py build/core-m1/layout.o
+	python3 ../tools/check_core_stack.py build/core-m1
+	$(CROSS)nm -S --size-sort build/core-m1/core_m1_budget.o
 
 HOST_CC ?= cc
 core-m1-host-test:
@@ -96,5 +101,8 @@ core-m1-host-test:
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -pthread -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1.c src/core_m1_stream.c src/core_m1_rx.c src/core_m1_params.c src/core_m1_controls.c src/core_m1_eq.c src/core_m1_signal.c src/core_m1_session.c tests/core_m1_session_test.c -lm -o build/core-m1/host-session-test
 	build/core-m1/host-session-test
 
-	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -pthread -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1.c src/core_m1_stream.c src/core_m1_rx.c src/core_m1_params.c src/core_m1_controls.c src/core_m1_eq.c src/core_m1_signal.c src/core_m1_session.c src/core_m1_blocks.c tests/core_m1_blocks_test.c -lm -o build/core-m1/host-blocks-test
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -pthread -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1.c src/core_m1_stream.c src/core_m1_rx.c src/core_m1_params.c src/core_m1_controls.c src/core_m1_eq.c src/core_m1_signal.c src/core_m1_session.c src/core_m1_blocks.c src/core_m1_timing.c tests/core_m1_blocks_test.c -lm -o build/core-m1/host-blocks-test
 	build/core-m1/host-blocks-test
+
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -DCORE_M1_HOST_TEST=1 -Isrc src/core_m1.c src/core_m1_stream.c src/core_m1_rx.c src/core_m1_params.c src/core_m1_controls.c src/core_m1_eq.c src/core_m1_signal.c src/core_m1_session.c src/core_m1_blocks.c src/core_m1_timing.c tests/core_m1_timing_test.c -lm -o build/core-m1/host-timing-test
+	build/core-m1/host-timing-test

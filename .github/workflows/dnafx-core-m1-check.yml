@@ -6,6 +6,8 @@ on:
       - 'firmware/**'
       - 'tools/check_core_layout.py'
       - 'tools/test_core_layout.py'
+      - 'tools/check_core_stack.py'
+      - 'tools/test_core_stack.py'
       - '.github/workflows/dnafx-core-m1-check.yml'
   workflow_dispatch:
 permissions:
@@ -23,7 +25,7 @@ jobs:
       - name: Host tests
         run: make -C firmware core-m1-host-test
       - name: Host layout tests
-        run: cd tools && python3 -m unittest -v test_core_layout test_inspect_core_header
+        run: cd tools && python3 -m unittest -v test_core_layout test_inspect_core_header test_core_stack
       - name: ARM objects and relocatable layout audit
         run: |
           arm-none-eabi-gcc --version

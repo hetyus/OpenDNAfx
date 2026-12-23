@@ -54,6 +54,10 @@ int core_blocks_init(core_blocks_t *b,core_session_t *s,core_block_route_t route
     b->primed=0;
     b->rx_seq=b->tx_seq=0;
     b->tx_muted=1;
+    b->cycles=0;
+    b->cycle_ctx=0;
+    b->exchange_meter=(core_timing_meter_t){0};
+    b->work_meter=(core_timing_meter_t){0};
     zero_block(&b->rx);
     zero_block(&b->tx);
     if (!s || route.left_slot>3u || route.right_slot>3u) {
@@ -61,6 +65,39 @@ int core_blocks_init(core_blocks_t *b,core_session_t *s,core_block_route_t route
         return 0;
     }
     return !faulted(b);
+}
+
+int core_blocks_enable_timing(core_blocks_t *b,const core_timing_budget_t *budget,
+    core_timing_read_t read,void *ctx)
+{
+    if (faulted(b)) return 0;
+    if (b->primed || b->cycles || !budget || !read ||
+        budget->clock_hz<1000000u || budget->clock_hz>1000000000u ||
+        budget->period_cycles!=(uint32_t)((uint64_t)budget->clock_hz*
+            CORE_BLOCK_FRAMES/CORE_SIGNAL_RATE_HZ) ||
+        !budget->exchange_cycles || !budget->work_cycles ||
+        budget->exchange_cycles>budget->period_cycles ||
+        budget->work_cycles>budget->period_cycles-budget->exchange_cycles) {
+        latch(b,CORE_BLOCK_ERROR_TIMING);
+        return 0;
+    }
+    if (!core_timing_meter_init(&b->exchange_meter,budget->exchange_cycles) ||
+        !core_timing_meter_init(&b->work_meter,budget->work_cycles)) {
+        latch(b,CORE_BLOCK_ERROR_TIMING);
+        return 0;
+    }
+    b->cycle_ctx=ctx;
+    b->cycles=read;
+    return 1;
+}
+
+static int timing_ok(core_blocks_t *b,core_timing_meter_t *meter,uint32_t start)
+{
+    if (!b->cycles) return 1;
+    if (core_timing_record(meter,start,b->cycles(b->cycle_ctx))==CORE_TIMING_OK)
+        return 1;
+    latch(b,CORE_BLOCK_ERROR_TIMING);
+    return 0;
 }
 
 void core_blocks_external_fault(core_blocks_t *b)
@@ -86,6 +123,7 @@ core_block_exchange_t core_blocks_exchange(core_blocks_t *b,uint32_t seq,
         latch(b,CORE_BLOCK_ERROR_SEQUENCE);
         return silence(playback);
     }
+    uint32_t start=b->cycles?b->cycles(b->cycle_ctx):0;
     core_block_exchange_t result=CORE_BLOCK_PRIME;
     /* In steady state the previous input must already have been reclaimed
      * AND a complete result must have been published before this boundary. */
@@ -107,6 +145,8 @@ core_block_exchange_t core_blocks_exchange(core_blocks_t *b,uint32_t seq,
 
     b->rx=*capture;
     b->rx_seq=seq;
+    if (!timing_ok(b,&b->exchange_meter,start) || faulted(b))
+        return silence(playback);
     b->primed=1;
     b->next_seq=seq+1u;
     atomic_store_explicit(&b->rx_ready,1u,memory_order_release);
@@ -139,6 +179,7 @@ core_block_work_t core_blocks_work(core_blocks_t *b)
         latch(b,CORE_BLOCK_ERROR_DEADLINE);
         return CORE_BLOCK_WORK_FAULT;
     }
+    uint32_t start=b->cycles?b->cycles(b->cycle_ctx):0;
     core_eq_frame_t f[CORE_BLOCK_FRAMES];
     uint32_t seq=b->rx_seq;
     for (unsigned i=0;i<CORE_BLOCK_FRAMES;++i) {
@@ -164,6 +205,7 @@ core_block_work_t core_blocks_work(core_blocks_t *b)
     if (faulted(b)) return CORE_BLOCK_WORK_FAULT;
     b->tx_seq=seq;
     b->tx_muted=(uint8_t)(r==CORE_SIGNAL_MUTED);
+    if (!timing_ok(b,&b->work_meter,start) || faulted(b)) return CORE_BLOCK_WORK_FAULT;
     atomic_store_explicit(&b->tx_ready,1u,memory_order_release);
     return faulted(b)?CORE_BLOCK_WORK_FAULT:CORE_BLOCK_PROCESSED;
 }
