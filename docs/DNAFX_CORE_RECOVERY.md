@@ -501,4 +501,25 @@ display after the single AMP selection, then compare with a known
 independently selected CAB. No target code change or flash; no raw
 capture or factory firmware published.
 
+## Ninth bench observation — directional AMP/CAB coupling (2026-12-23)
+
+The owner tested both directions on the stock panel and confirmed:
+changing CAB does not change AMP, whereas an AMP model change selects
+an associated CAB. This explains why F4 selector/parameter updates
+can accompany AMP changes and supports the earlier independent F4:81
+CAB observation. It is not proof of where the pairing table resides
+or that all AMP/CAB pairs have matching numeric IDs. It does NOT
+resolve the lack of F3:81 in the specific captured AMP-action bursts.
+
+The first replacement scope is DSP firmware only, retaining the
+stock GD32 firmware. Do not duplicate or override pairing behavior
+in replacement DSP code unless evidence demonstrates a DSP-side
+responsibility. Correctly receive and apply independent AMP and CAB
+messages, including repeated selector/parameter traffic. Actual
+selector routing/response timing and audio implementation still need
+verification. Next useful observation is one unsaved preset change
+to compare whether F3:81, F4:81 and complete parameter groups appear
+together, rather than exhaustive individual panel sweeps. No target
+code change or flash; no raw capture published.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
