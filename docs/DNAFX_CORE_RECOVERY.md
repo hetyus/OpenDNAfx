@@ -346,4 +346,36 @@ should preserve separate four-/five-byte stream interpretations and
 unresolved AA BB semantics. No target code change, raw trace, factory
 content, newly linked firmware, flash or debug attach.
 
+## Third bench observation — AMP Gain panel sweep (2026-12-23)
+
+The owner confirmed normal stock panel operation and resumed receive-only
+observation on the main-board TX pad using the FT232RL RXD. The owner
+entered the AMP parameter screen, decreased Gain to minimum, then
+increased it to maximum. No UART commands were sent.
+The provided untimestamped excerpt contains 600 bytes: 120 aligned
+five-byte frames, comprising three initial E4:80 zero-value frames and
+117 F3:82 parameter updates. No semantics assigned here to E4:80.
+
+The F3:82 values correlate with the panel Gain adjustment, beginning
+at 74, reaching minimum 0 and ending at maximum 100. Exactly 78 distinct
+Gain values occur; the excerpt after zero is strictly increasing, with
+some integer values skipped. This confirms the F3:82 AMP Gain mapping and
+0..100 panel endpoints against a physical device. It does NOT prove that
+every intermediate value is transmitted, uninterrupted capture, timing,
+electrical routing at both endpoints, or the actual audio processing
+transfer function. Other AMP parameter identities remain unverified by
+controlled panel changes.
+
+Added an independent synthetic sweep to the existing host control test:
+all 101 integer positions in both ascending and descending directions
+(202 updates), asserting raw storage, valid domain report, typed AMP Gain,
+normalized control fraction, unchanged selector and unrelated AMP fields.
+The host test compiled with C11 and warnings as errors and passed.
+This tests existing decode/observer behavior only, not target DSP execution.
+No change to target firmware logic or boot/flash gates. No raw bench
+capture, preset image or factory binary published.
+
+Next controlled capture: change only the AMP Bass parameter, noting its
+displayed before/after values, while continuing passive reception on TX.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
