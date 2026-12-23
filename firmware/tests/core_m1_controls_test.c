@@ -63,6 +63,20 @@ int main(void)
     assert(a.gain==10 && a.bass==20 && a.mid==30 && a.treble==40 && a.presence==50 && a.master==60);
     assert(a.gain_fraction>0.0999f && a.gain_fraction<0.1001f);
     assert(a.master_fraction>0.5999f && a.master_fraction<0.6001f);
+    /* Synthetic full sweep after the stock panel confirmed F3:82 and 0..100. */
+    for (unsigned direction=0; direction<2; ++direction) {
+        for (unsigned i=0; i<=100; ++i) {
+            uint16_t value = (uint16_t)(direction ? 100-i : i);
+            record(&s,0xf3,0x82,value);
+            assert(s.group[0].raw[1]==value);
+            assert(core_control_report(&s,0xf3,&r));
+            assert(!r.missing && !r.outside_import && !r.below_panel_min && !r.retained_selector_invalid);
+            assert(core_control_amp_view(&s,&a) && a.enabled && a.type_known && a.type_index==64);
+            assert(a.gain==value && a.bass==20 && a.mid==30 && a.treble==40 && a.presence==50 && a.master==60);
+            float expected=(float)value/100.0f;
+            assert(a.gain_fraction>expected-0.00001f && a.gain_fraction<expected+0.00001f);
+        }
+    }
     record(&s,0xf3,0x81,0);
     assert(core_control_amp_view(&s,&a) && !a.enabled && a.type_known && a.type_index==64);
     record(&s,0xf3,0x81,128); /* DSP disable, outside MCU selector envelope */
