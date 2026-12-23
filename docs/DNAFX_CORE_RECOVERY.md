@@ -462,4 +462,26 @@ Compare resulting F3/F4 traffic with this AMP-action excerpt.
 Retain existing mappings as provisional for selector behavior until
 this conflict is resolved. No target commands or flash.
 
+## Seventh bench observation — independent CAB selector (2026-12-23)
+
+Following the request for independent CAB selection, the owner supplied
+a receive-only excerpt of 175 bytes: 35 aligned five-byte F4:81
+headers with consecutive values 2 through 36 inclusive. Each selector
+was represented once; no accompanying parameter or F3 header appears
+in the excerpt. The maximum agrees with the owner-reported 36 CAB
+simulations and existing F4:81 import envelope. This independently
+supports the F4:81 CAB selector identity, unlike the previous AMP
+action that produced F4 bursts with two selectors and four associated
+parameters. The different burst structures are significant. Coupled
+CAB selection on AMP change remains a plausible hypothesis, not proof
+of the menu implementation or exact AMP selector routing.
+No timestamps or displayed individual names were provided; value 1
+and disable value 0 were not in this excerpt. No target code change,
+flash or raw excerpt publication.
+
+Next: capture one AMP model transition, with the displayed before/after
+AMP names and whether the CAB changes automatically. Allow a short
+pause after the selection while still capturing, and note any confirm
+action required by the stock panel. No full model sweep needed.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
