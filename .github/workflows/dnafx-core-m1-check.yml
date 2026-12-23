@@ -12,6 +12,8 @@ on:
       - 'tools/test_inspect_core_header.py'
       - 'tools/check_core_backup.py'
       - 'tools/test_core_backup.py'
+      - 'tools/check_core_startup.py'
+      - 'tools/test_core_startup.py'
       - '.github/workflows/dnafx-core-m1-check.yml'
   workflow_dispatch:
 permissions:
@@ -29,12 +31,14 @@ jobs:
       - name: Host tests
         run: make -C firmware core-m1-host-test
       - name: Host layout tests
-        run: cd tools && python3 -m unittest -v test_core_layout test_inspect_core_header test_core_stack test_core_backup
+        run: cd tools && python3 -m unittest -v test_core_layout test_inspect_core_header test_core_stack test_core_backup test_core_startup
       - name: ARM objects and relocatable layout audit
         run: |
           arm-none-eabi-gcc --version
           make -C firmware core-m1-layout-check
           find firmware/build/core-m1 -name '*.o' -exec arm-none-eabi-size {} +
+      - name: Isolated ARM startup vector and hold audit
+        run: make -C firmware core-m1-startup-check
       - name: Reject bootable output
         run: |
           test -z "$(find firmware/build -type f \( -name '*.elf' -o -name '*.bin' -o -name '*.hb' \) -print)"

@@ -66,6 +66,17 @@ core-m1-layout-check: core-m1-check
 	python3 ../tools/check_core_stack.py build/core-m1
 	$(CROSS)nm -S --size-sort build/core-m1/core_m1_budget.o
 
+# Isolated non-executable reset/vector prototype. Never add to runtime link.
+.PHONY: core-m1-startup-check
+core-m1-startup-check:
+	@mkdir -p build/core-m1
+	$(CC) -mcpu=cortex-m7 -mthumb -DOPEN_DNAFX_CORE=1 -DCORE_M1_COMPILE_ONLY=1 -c src/core_m1_startup_hold.S -o build/core-m1/startup-hold.o
+	python3 ../tools/check_core_startup.py build/core-m1/startup-hold.o
+	@if $(CC) -mcpu=cortex-m7 -mthumb -c src/core_m1_startup_hold.S -o build/core-m1/unapproved-startup.o >build/core-m1/startup-guard.log 2>&1; then echo "Missing compile-only guard"; exit 1; fi
+	grep -F "Core M1 startup hold is compile-only" build/core-m1/startup-guard.log
+	@if $(LD) -r -T src/core_m1_layout.ld -o build/core-m1/forbidden-startup.o build/core-m1/startup-hold.o >build/core-m1/startup-layout-guard.log 2>&1; then echo "Startup must remain outside core-m1 layout"; exit 1; fi
+	grep -F "Core audit forbids boot/vectors/external RAM" build/core-m1/startup-layout-guard.log
+
 HOST_CC ?= cc
 core-m1-host-test:
 	@mkdir -p build/core-m1
