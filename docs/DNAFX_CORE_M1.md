@@ -308,3 +308,62 @@ Offsets in this table are decimal; addresses and wire keys are hexadecimal. TBB 
 New core_m1_params.c/.h records an allowlisted F3–F6 diagnostic shadow from the existing stream/queue events. It retains raw 16-bit values, a seen bitmask (unknown versus observed zero), observed enable, and last enabled wire selector with its own validity flag. Disable retains the selector; an initial disable does not invent one. It deliberately adds no effect writes, preset activation, physical I/O, boot handshake, bulk parser, guessed scaling or initial factory defaults. Unknown keys and opaque bulk events are ignored. Contradictory header event metadata or a reported receive/framing fault invalidates the entire shadow and latches a fault. The caller must pass the receiver fault even when no event was produced, and check it before any future use; the diagnostic state is foreground-owned and is not an atomic audio-thread snapshot or a complete preset. No main/ISR integration exists.
 
 Nine C host suites and nine Python tests pass locally. New tests exhaust the sub-ID allowlist, exercise low-seven-bit enable semantics, preserved/unknown selector, zero-vs-unseen, 16-bit EQ values, independent per-block observations, ignored keys/bulk, inconsistent event metadata, transport fault and the actual queue/framer path with header-like bytes embedded in a 1536-byte bulk transfer. Nine Cortex-M7 objects are now included in the partial link; no executable, boot header, stock binary or flash operation.
+
+## M1 follow-up — control semantics and factory MCU validation envelope
+
+Previous revision 87acf0ea591a15e0c18ff5c4d3def98b71508a84 passed [CI run 51298230616](https://github.com/hetyus/OpenDNAfx/actions/runs/51298230616), including all nine C host programs, nine Python tests, nine ARM objects, relocatable layout audit and bootable-output rejection.
+
+### Range evidence from independent preset and settings validation
+
+The GD32 routine at 0x0802C0B8–0x0802C45E validates a 144-byte preset staging area at 0x20003190, using unsigned halfword comparisons. The caller at 0x08026134–0x08026158 copies the validated record to the live preset base 0x2000124A, via the same copy routine at 0x0800818C. This connects its field offsets directly to the UART sender already analyzed. It resets values above a threshold to specific defaults, not necessarily the upper limit. We use only observed acceptance ceilings, not those defaults or the factory preset bytes. The separately stored F4:86/87 fields have independent settings validation at 0x0802FCBC–0x0802FCC8 (live base 0x2000123E). These are firmware-specific MCU validation envelopes, not proof of DSP-safe ranges for arbitrary traffic.
+
+| Wire key(s) | Unsigned import envelope | Evidence |
+|---|---|---|
+| F3:81 | 0–65 (0 off; type 0–64 + 1) | 0x0802C144–0x0802C15A; DSP ITCM 0x0001A404–0x0001A45C independently checks type-1 <= 64 before selecting model |
+| F3:82–87 | 0–100 each | 0x0802C15C–0x0802C1A2 |
+| F4:81 | 0–36 | 0x0802C1A4–0x0802C1BA; DSP ITCM 0x000103F2–0x000103FC checks type-1 <= 35 |
+| F4:82,83 | 0–4, 0–9 respectively | 0x0802C1BC–0x0802C1DC |
+| F4:84,85 | 0–100 each | 0x0802C1E0–0x0802C1F6 |
+| F4:86,87 | 0–1 each | 0x0802FCBC–0x0802FCC8; independent encoder wrap at 0x0802936C–0x080293B2 |
+| F5:81 | 0–3 | 0x0802C204–0x0802C21A |
+| F5:82–84 | 0–100 each | 0x0802C21C–0x0802C23E |
+| F6:81 | 0–4 | 0x0802C240–0x0802C256 |
+| F6:82–87 | 0–32 each | 0x0802C25A–0x0802C2A4; second input handler 0x0802E1EC–0x0802E21E |
+| F6:88–8A | 0–18000 each (import); panel clamps to 60–18000 Hz | 0x0802C2A6–0x0802C2D6; 0x0802E222–0x0802E244; editor 0x080106D8–0x08010898 |
+
+The panel editor's positive minimum for the three frequencies is independently proven; imported values below 60 are not rejected by the upper-bound-only validation. Do not equate these two domains or silently clamp a wire observation. A DSP-disabled selector with nonzero upper bits (e.g. 128) is outside the MCU selector envelope even though the permissive DSP wire handler clears enable. No model-index modulo mapping is justified.
+
+### UI semantics and actual DSP consumers
+
+**AMP:** MCU redraw handlers compare the panel label text via the string-compare routine at 0x0800822E and read the matching live halfword. The DSP ITCM sample-processing routine consumes those same fields; this confirms the AMP identity and all six parameter roles rather than borrowing names from GE assumptions.
+
+| Wire key | UI role | GD32 label comparison / live field offset | DSP consumer |
+|---|---|---|---|
+| F3:82 | Gain | 0x08020208 / +26 | 0x00001E96–0x00001EBE, 0x000103A6–0x000103B4 |
+| F3:83 | Bass | 0x080202AC / +28 | 0x000103CC–0x000103D4 |
+| F3:84 | Mid | 0x08020350 / +30 | 0x000103C8–0x000103D4 |
+| F3:85 | Treble | 0x080203FA / +32 | 0x000103C4–0x000103D4 |
+| F3:86 | Presence | 0x080204A0 / +34 | 0x000103C0–0x000103D4 |
+| F3:87 | Master | 0x08020578 / +36 | 0x00001E98–0x00001EC2, 0x000103A6–0x000103B4 |
+
+DSP addresses starting 0x0000 or 0x0001 are ITCM runtime addresses; instructions are read from the private startup copy source beginning at XIP 0x60002760. At ITCM 0x00001E96–0x00001EC2, gain/master are unsigned-converted to float and multiplied by 0.01 (literal 0x3C23D70A); 0x000103A6–0x000103B4 passes these controls into the model processing function 0x00001250. That is an intermediate normalized control, NOT a measured linear audio gain, not the GE gain dB law, and not a model profile index. At 0x000103C0–0x000103D4, the four tone values are arguments to a distinct cascaded coefficient-table filter routine at 0x000010C4. The table-index calculation quantizes 0–100 to 32 positions; the GE linear dB mapping is therefore not verified as Core-equivalent. No proprietary coefficient tables or factory DSP routines are copied or reimplemented.
+
+**CAB:** F4:84 and F4:85 label comparisons at 0x0802062A and 0x0802066C call the display functions 0x0800AFE4 and 0x0800B028 reading +46 and +48: center and distance. F4:82/83 select separate enumerations (0x0800AEC6–0x0800AF2A and 0x0800AF64–0x0800AFCA); their precise acoustic semantics are not yet established. F4:86/87 are left/right CAB routing choices (THRU/ON), not two additional IR slot indices: see GD32 0x0801D7AE–0x0801D806 and 0x08029276–0x0802932C. DSP compares these fields and their cached copies at ITCM 0x00006CDC, 0x00006DF4–0x00006E02 and 0x0001A3E4–0x0001A3FC. Routing in a replacement stereo chain is not implemented.
+
+**Gate:** the MCU selects three types at 0x0801B942–0x0801B968 and 0x0801BA34–0x0801BB08. The display functions 0x0800C4EC, 0x0800C530 and 0x0800C574 read +56/+58/+60, respectively; the label redraw/selection paths at 0x080206C4–0x080207D2 corroborate the type-dependent mapping:
+
+| Wire selector | F5:82 | F5:83 | F5:84 |
+|---|---|---|---|
+| 1 (noise killer) | Threshold | Not exposed | Not exposed |
+| 2 (intelligent reducer) | Sensitivity | Not exposed | Not exposed |
+| 3 (noise gate) | Attack | Release | Threshold |
+
+These are panel roles, not proof of dB/ms scaling. GE's fixed threshold/release/depth mapping is wrong for the Core type-3 UI. The DSP sample handler at ITCM 0x0001046E onwards branches by gate type, independently corroborating separate modes. Unexposed values remain in the raw shadow because absence of a UI widget is not proof that the DSP never reads them.
+
+**EQ:** the fourth type (wire selector 4) creates alternating gain/frequency labels at 0x0801B2BC–0x0801B2D8. The corresponding rendering path at 0x0801F4DA–0x0801F5E4 calls frequency displays 0x0800B87C/0x0800B9AC/0x0800BADC, which display the live +78/+80/+82 as integer Hz, and reads gain fields +66/+70/+74 displayed as raw minus 16. Thus custom bands 1/2/3 are F6:82/84/86 (centered UI -16..+16) paired with F6:88/89/8A (60–18000 Hz on panel). The centered number is not yet a confirmed acoustic dB transfer function. The other EQ modes use six stored gain values with different fixed-frequency labels; their full frequency assignment, filter Q and DSP coefficients are outside this revision.
+
+### Compile-only control layer
+
+New core_m1_controls.h/.c adds explicit domain queries for all 28 observed keys; reports missing, outside-import, below-panel-minimum and invalid retained-selector states separately; reads a typed AMP UI view with verified gain/master normalization; gives selector-dependent Gate roles; and reads a typed three-band custom EQ view with signed display gains and Hz values only when the relevant observed fields are complete and in the required ranges. No raw parameter is overwritten or clamped. Disabled groups do not invent type IDs; missing/invalid observations and transport faults prevent use of affected typed views. The AMP view may still describe a disabled group with unknown type. Custom EQ only requires its own visible fields, not the other three fixed-mode fields. These views are diagnostic data, not a transactionally coherent preset, verified audio settings or permission to write any hardware. No original effect coefficients, preset strings/table dumps, stock code or model data are included.
+
+Ten local C host programs and nine Python tests pass. New tests exhaust all supported keys and maximum/maximum+1 values; distinguish malformed DSP-off values from the import envelope, unknown vs retained types, unchanged raw values, gate type dependence, custom EQ 60/18000 Hz and signed UI gain endpoints, missing observations, 59/18001 Hz and fault latching. UBSan and compile-only guard also checked. The ARM target now includes ten objects; the linked replacement firmware, audio chain, atomic preset publication and physical behavior remain unverified. No flash or binary publication.
