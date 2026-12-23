@@ -625,3 +625,48 @@ main-board U10 acquisition remain outstanding. Keep all original backups
 private and retain them off the target. No permission to flash or to execute
 M1 follows from this result. No target code, CI or binary changes.
 
+
+
+## Twelfth bench observation — erased-looking DSP tail and protected GD32 (2026-12-24)
+
+The owner tested the first private full DSP acquisition locally:
+all bytes in the half-open interval [0xBEE00, 0x400000) are identical, with
+value 0xFF. This is consistent with the erased state of NOR flash. In
+combination with the independent repeated XIP acquisitions, matching
+known update prefix, physical part marking and off-device copies, this
+is stronger acquisition evidence than an offline artificially padded
+file. However the uniform-tail condition still triggers the existing
+conservative offline checker; do not disable its guard or claim a
+verified complete physical restoration. No direct SPI JEDEC ID or
+separately verified direct-array acquisition has been obtained.
+
+The owner measured 3.3 V at the main-board four-pin MCU SWD header,
+powered off before moving the three probe connections from DSP CON2 to the
+main-board GND/SWDIO/SWCLK pads, and retained independent supplies and
+the same Pi BCM8/BCM11 SWD mapping at 100 kHz. No VCC or reset connection.
+
+DAP-only access returned DPIDR 0x2BA01477. The generic Cortex-M target
+examined successfully: Cortex-M4 r0p1, 6 breakpoints, 4 watchpoints,
+CPUID 0x410FC241. The attempted two-word read at 0x08000000 failed with
+a memory access error at 0x08000004. No valid MCU flash dump was obtained.
+A separate read-only query of the documented FMC_OBSTAT status register
+(0x4002201C), reporting only its SPC bit (bit 1), returned **SPC=1**.
+
+Per GigaDevice [GD32F30x user manual Rev 3.0, section 2.3.11](https://www.gd32mcu.com/data/documents/userManual/GD32F30x_User_Manual_Rev3.0.pdf)
+and [Rev 3.4, section 2.4.7](https://www.gd32mcu.com/data/documents/userManual/GD32F30x_User_Manual_Rev3.4.pdf),
+the result confirms active flash read protection and explains the debug
+read failure. Removing the protection would mass erase main flash,
+including the bootloader absent from the update package. **Stop MCU
+acquisition here.** No unlock, bypass attempt, option-byte change,
+erase, write, reset or experimental loader was issued or is authorized.
+The GD32 is to remain stock; there is no verified complete MCU recovery
+copy. No further attempt to read protected contents is part of M1.
+
+Current overall gate: DSP-only non-destructive work may continue;
+no flash write or target execution is authorized. Main-board U10
+electrical identity, bus ownership and safe preservation method remain
+unresolved. Do not attach an external SPI controller to an active bus
+or assume powering one component in isolation is safe. The ability to
+read the DSP over SWD does not prove a restoration method or the safety of
+changes to the stock MCU. No image, owner data, private dump or target
+code change has been published.
