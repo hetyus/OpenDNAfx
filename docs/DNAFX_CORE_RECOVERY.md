@@ -424,10 +424,18 @@ sweeps of every continuous parameter. No raw excerpt published.
 ## Sixth bench observation — F4 selector and parameter bursts (2026-12-23)
 
 After requesting an AMP model change, the owner supplied another
-untimestamped passive excerpt. The actual headers belong exclusively
-to F4, previously identified in static analysis as the CAB block.
-The panel label/action and individual model names were not supplied;
-the observation does not yet physically confirm that label.
+untimestamped passive excerpt. The owner subsequently explicitly
+confirmed changing AMP models, not CAB models, and reported 55 AMP
+models and 36 CAB simulations available. The actual headers belong
+exclusively to F4, previously identified in static analysis as the
+CAB block. This is a genuine discrepancy between panel action and
+observed traffic, not direct physical confirmation of a CAB change.
+An automatically coupled CAB selection, delayed or preview-only
+updates, incomplete observation, or incorrect static interpretation
+must be distinguished; none is established. The 55/36 panel counts
+are owner-reported, not measured selector limits. The existing
+F3:81 import envelope of 65 and F4:81 envelope of 36 are distinct
+from panel inventory. Individual model names were not captured.
 
 Manual grouping of the excerpt gives 1,920 bytes, 384 aligned five-byte
 frames in 64 consecutive six-header bursts. Every burst has two
@@ -448,7 +456,10 @@ exact model mapping or DSP execution established. Existing observation
 code remains unchanged; do not infer atomic preset commit boundaries
 from this one capture. No raw excerpt, preset values or binary published.
 
-Next: confirm which panel block was changed, then capture an individual
-AMP model (not CAB) change with displayed model names, still receive-only.
+Next: perform a single independent CAB model change, noting the
+before/after CAB names and whether the AMP selection changes.
+Compare resulting F3/F4 traffic with this AMP-action excerpt.
+Retain existing mappings as provisional for selector behavior until
+this conflict is resolved. No target commands or flash.
 
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
