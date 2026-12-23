@@ -484,4 +484,21 @@ AMP names and whether the CAB changes automatically. Allow a short
 pause after the selection while still capturing, and note any confirm
 action required by the stock panel. No full model sweep needed.
 
+## Eighth bench observation — single AMP selection (2026-12-23)
+
+On request for one AMP selection, the owner reported displayed model
+number 02 and its model name. The 30-byte excerpt is exactly six
+five-byte F4 headers: duplicated :81 selector value 2 and one each
+:82, :83, :84, :85 in order, consistent with the earlier F4 burst
+pattern. No F3:81 or other F3 message was supplied. The displayed
+CAB selection before/after, prior AMP model, and whether a further
+confirm action was required are not reported. This repeats the
+unresolved distinction between independent CAB changes (one F4:81)
+and owner-reported AMP changes (six F4 headers); it does not prove
+automatic CAB linkage or that AMP routing is identical to CAB.
+Do not remap F3/F4 from this excerpt alone. Next verify actual CAB
+display after the single AMP selection, then compare with a known
+independently selected CAB. No target code change or flash; no raw
+capture or factory firmware published.
+
 Current gate: **no flash, no runnable image. Passive stock UART observation only; no target commands or debug attach**.
