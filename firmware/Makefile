@@ -87,10 +87,18 @@ core-m1-startup-check:
 	$(OBJCOPY) -O binary --only-section=.text.core_dsp_audio_overlay build/core-m1/audio-overlay.o build/core-m1/audio-overlay.bin
 	python3 ../tools/check_core_dsp_audio_overlay.py ../tools/core_dsp_audio_overlay.cfg build/core-m1/audio-overlay.bin
 	rm -f build/core-m1/audio-overlay.bin
+	$(CC) -mcpu=cortex-m7 -mthumb -mfloat-abi=soft -Os -ffreestanding -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-stack-protector -Wall -Wextra -Werror -DCORE_DSP_SAI_BENCH -c src/core_dsp_sai_irq.c -o build/core-m1/sai-irq.o
+	$(CROSS)objdump -r -j .text.core_dsp_sai_irq build/core-m1/sai-irq.o > build/core-m1/sai-irq-relocations.txt
+	$(CROSS)nm -u build/core-m1/sai-irq.o > build/core-m1/sai-irq-undefined.txt
+	$(OBJCOPY) -O binary --only-section=.text.core_dsp_sai_irq build/core-m1/sai-irq.o build/core-m1/sai-irq.bin
+	python3 ../tools/check_core_dsp_sai_irq.py build/core-m1/sai-irq.bin build/core-m1/sai-irq-relocations.txt build/core-m1/sai-irq-undefined.txt
+	rm -f build/core-m1/sai-irq.bin
 
 HOST_CC ?= cc
 core-m1-host-test:
 	@mkdir -p build/core-m1
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -DCORE_DSP_SAI_HOST_TEST src/core_dsp_sai_irq.c tests/core_dsp_sai_irq_test.c -o build/core-m1/host-sai-irq-bench
+	build/core-m1/host-sai-irq-bench
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -Isrc src/core_m1.c tests/core_m1_test.c -o build/core-m1/host-test
 	build/core-m1/host-test
 

@@ -34,3 +34,37 @@ low analog output: the overlay bypasses original effect/mix/mute processing.
 
 This is a bridge toward a standalone OpenGE150-derived audio runtime, not the
 final port, a complete passthrough firmware, or proof of sound at the jack.
+
+## Physical results, 2026-12-24 (Core, owner bench)
+
+The replacement ran successfully on the RT1052 and the original 16 bytes
+were restored. First two halted snapshots matched the expected signed shift:
+input 0x00000900 -> 0x00000024; input 0xfffb6900 -> 0xffffeda4.
+The owner confirmed stock operation after the first cold restart. An earlier
+audition had no audible signal with the stock volume turned down; headphone
+audition is not a suitable test arrangement for debug halt/resume.
+
+A live, read-only eight-word peak scan clarified the physical routing. With
+stock master volume at mid-position, playing the guitar yielded peak input
+words (249218560, 22528, 21504, 26368) and output/associated words
+(342521404, 431376490, 539996129, 502611094). With volume at zero, playing
+had raised input 0 to 195449856 while all four output/associated words
+remained at 256. The first captured slot is therefore confirmed responsive
+to the guitar input; other slot/connector names are still provisional.
+This also confirms that the identified output/associated windows respond to
+the stock signal processing and master volume.
+
+In the 1/64 RAM replacement, with outputs disconnected and volume mid,
+the live playing peaks were (223169024, 25088, 32512, 30464) for inputs and
+(2940124, 3097324, 2747464, 3699592) for outputs/associated words.
+The windows are sequential non-coherent snapshots: peak ratios need not
+be exact. The final coherent halted snapshot confirmed
+input 0xfefb1200 -> 0xfffbec48 in all four words, code restoration and
+CORE_AUDIO_DIGITAL_PASS. Thus guitar-dependent digital processing in the
+stock SAI transport is physically demonstrated. Analog playback of the
+overlay and an independent SAI IRQ driver are NOT yet proven. A previous
+no-audio audition is not an analog pass.
+
+Next: isolated direct SAI1 leader service of both ports, initially using the
+factory clock/codec configuration, factory SAI2 peer vector and the observed
+mailbox. No full replacement image or GD32 modification.
