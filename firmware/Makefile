@@ -79,6 +79,9 @@ core-m1-startup-check:
 	@if $(LD) -r -T src/core_m1_layout.ld -o build/core-m1/forbidden-startup.o build/core-m1/startup-hold.o >build/core-m1/startup-layout-guard.log 2>&1; then echo "Startup must remain outside core-m1 layout"; exit 1; fi
 	grep -F "Core audit forbids boot/vectors/external RAM" build/core-m1/startup-layout-guard.log
 
+	$(CC) -mcpu=cortex-m7 -mthumb -c src/core_dsp_ram_loop.S -o build/core-m1/ram-loop.o
+	@set -e; tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; $(OBJCOPY) -O binary --only-section=.text.core_dsp_ram_loop build/core-m1/ram-loop.o "$tmp"; python3 ../tools/check_core_dsp_ram_loop.py ../tools/core_dsp_ram_loop.cfg "$tmp"
+
 HOST_CC ?= cc
 core-m1-host-test:
 	@mkdir -p build/core-m1
