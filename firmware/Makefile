@@ -80,7 +80,11 @@ core-m1-startup-check:
 	grep -F "Core audit forbids boot/vectors/external RAM" build/core-m1/startup-layout-guard.log
 
 	$(CC) -mcpu=cortex-m7 -mthumb -c src/core_dsp_ram_loop.S -o build/core-m1/ram-loop.o
-	@set -e; tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; $(OBJCOPY) -O binary --only-section=.text.core_dsp_ram_loop build/core-m1/ram-loop.o "$tmp"; python3 ../tools/check_core_dsp_ram_loop.py ../tools/core_dsp_ram_loop.cfg "$tmp"
+	$(OBJCOPY) -O binary --only-section=.text.core_dsp_ram_loop build/core-m1/ram-loop.o build/core-m1/ram-loop.bin
+	python3 ../tools/check_core_dsp_ram_loop.py ../tools/core_dsp_ram_loop.cfg build/core-m1/ram-loop.bin
+	$(CC) -mcpu=cortex-m7 -mthumb -c src/core_dsp_audio_overlay.S -o build/core-m1/audio-overlay.o
+	$(OBJCOPY) -O binary --only-section=.text.core_dsp_audio_overlay build/core-m1/audio-overlay.o build/core-m1/audio-overlay.bin
+	python3 ../tools/check_core_dsp_audio_overlay.py ../tools/core_dsp_audio_overlay.cfg build/core-m1/audio-overlay.bin
 
 HOST_CC ?= cc
 core-m1-host-test:
