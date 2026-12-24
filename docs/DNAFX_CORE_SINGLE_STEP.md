@@ -76,5 +76,29 @@ OpenOCD rejected the mixed-case register name `xPSR` in `get_reg`.
 The script stopped before reading/saving or writing the ITCM halfword.
 Corrected the name/key to `xpsr`, as declared by upstream OpenOCD's
 `src/target/armv7m.c`. The local Tcl mock now requires the exact register
-list including its case. Physical execution remains unverified. Restart
-the entire pedal before subsequent attempts.
+list including its case. The first attempt did not execute an instruction. See the successful
+subsequent attempt below.
+
+## Physical first execution — PASS (2026-12-24)
+
+After the register-name correction in 410246aaa9bb8584fa4eb8613eea187c6a8bb889,
+the owner downloaded the pinned script and verified its SHA-256. The
+Raspberry Pi native SWD session halted the RT1052 in SAI1 IRQ56. These
+are observed results, not mock data:
+
+- Initial PC = 0x00000740, xPSR = 0x21000048, MSP = 0x2004fee4.
+- CORE_STEP_EXPECT_R0 = 0x000000a5.
+- OpenOCD reported a halt due to single-step in the same IRQ56.
+- CORE_STEP_ACTUAL_R0 = 0x000000a5; CORE_STEP_NEXT_PC = 0x00000742.
+- CORE_STEP_ORIGINAL_HALFWORD_RESTORED, CORE_STEP_PASS.
+- POWER_CYCLE_PEDAL_NOW; DO_NOT_RESUME_STOCK; shutdown command invoked.
+
+This is the first verified execution of our own instruction from volatile
+ITCM on the owner's Core. It proves the guarded instruction-write,
+readback, single-step and register-result path, not a standalone boot,
+reliable multi-instruction execution, or audio. The code halfword was
+restored and verified; CPU state was intentionally not restored.
+The owner must fully power-cycle the unit and verify normal operation.
+No flash or GD32 programming has been performed. The next development
+milestone is a bounded standalone volatile DSP probe and then audio
+passthrough; no unused RAM region is inferred from this result.
