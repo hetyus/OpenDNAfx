@@ -91,7 +91,7 @@ core-m1-startup-check:
 	$(CROSS)objdump -r -j .text.core_dsp_sai_irq build/core-m1/sai-irq.o > build/core-m1/sai-irq-relocations.txt
 	$(CROSS)nm -u build/core-m1/sai-irq.o > build/core-m1/sai-irq-undefined.txt
 	$(OBJCOPY) -O binary --only-section=.text.core_dsp_sai_irq build/core-m1/sai-irq.o build/core-m1/sai-irq.bin
-	python3 ../tools/check_core_dsp_sai_irq.py build/core-m1/sai-irq.bin build/core-m1/sai-irq-relocations.txt build/core-m1/sai-irq-undefined.txt
+	python3 ../tools/check_core_dsp_sai_irq.py build/core-m1/sai-irq.bin build/core-m1/sai-irq-relocations.txt build/core-m1/sai-irq-undefined.txt ../tools/core_dsp_sai_irq_live.cfg
 	rm -f build/core-m1/sai-irq.bin
 
 HOST_CC ?= cc

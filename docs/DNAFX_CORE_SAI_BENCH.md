@@ -33,3 +33,47 @@ readback/restoration. No free RAM is assumed.
 FIFO pointers, masks, the vector words, and the NVIC enables/priorities
 while running. It never reads RDR (which would consume data), writes MMIO,
 or halts. FIFO observations are sequential and potentially changing.
+
+## Physical configuration and guarded live candidate
+
+Two read-only captures on the owner device agreed on VTOR=0, CCR=0x70200,
+SAI vectors 0x10131 and 0x10fa9, NVIC_ISER1=0x03000008 and IRQ56/57
+priority zero. Both TX/RX ports are enabled, watermarks 4, TCR2/RCR2
+0x07000001/0x47000001 and 0x02000000/0x42000000, lane selection 0x10000,
+32-bit word format 0x1f1f1f00, and zero slot masks. FIFO pointer values
+changed between snapshots as expected for active clocks. This is
+configuration evidence, not proof of precise frame alignment.
+
+The ARM compilation passed in CI run 51561796856. The 356-byte
+position-compatible body has no text relocations or external references,
+and its literal pool is within the body. The compiler-generated handler
+preserves the used callee-saved registers and LR. A linear scan of the
+private original ITCM image finds no direct branches or aligned
+pointer-like words to the overwritten interval from outside the original
+leader handler except its vector entry. This scan is supportive evidence,
+not a formal proof of every possible indirect control-flow path.
+
+The new `tools/core_dsp_sai_irq_live.cfg` installs exactly that checked
+object at the original 0x10130 leader entry after a Thread-mode halt.
+It checks the observed live SAI and NVIC setup, verifies original-span
+fingerprints and the untouched peer ISR, saves and replaces exactly 356
+bytes of ITCM and verifies the readback. The original vector itself is
+unchanged. All audio outputs must be physically disconnected. No flash
+write, new startup, external RAM allocation or GD32 change. The
+temporary handler may mask both SAI NVIC lines on fault; the script
+does not re-enable those IRQs or resume stock after restoration.
+
+On `QUIET`, keep guitar silent; on `PLAY_NOW`, strum continuously.
+The test records input and output telemetry peaks during the new
+handler's execution. It also checks NVIC enables throughout the
+measurement, final mirrored output words, live code fingerprint and exact
+restoration. A conservative signal threshold and peak envelope distinguish
+a guitar-dependent digital TX result from silence; sequential snapshots
+do not establish exact frame alignment. Hardware execution is still
+unverified, and analog audio is not a pass criterion. Cold power-cycle
+after any result, including a failed transport or interrupted script.
+
+A local Tcl mock exercised a successful path and injected IRQ-mask fault
+with exact original code restoration in both. The new CI check also
+compares the embedded halfwords byte-for-byte against the compiled
+object. Neither a Tcl mock nor CI is a physical OpenOCD test.
