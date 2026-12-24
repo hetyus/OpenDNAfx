@@ -42,9 +42,40 @@ The ARM compile-only CI assembles the isolated source and compares
 its exact 16 bytes with the halfwords in the script. It does not link
 or produce a bootable image. The temporary raw section is removed.
 A local Tcl mock checked command flow (not ARM execution); actual
-OpenOCD/RAM execution remains to be tested. The pass gate is
+OpenOCD/RAM execution is now confirmed below. The pass gate is
 `CORE_LOOP_PASS` after `CORE_LOOP_ORIGINAL_CODE_RESTORED`, followed by
 a normal cold boot verified by the owner.
 
 This test is not a replacement driver or sound engine. Its success
 allows a move to a dedicated RAM diagnostic for Core audio bring-up.
+
+## Physical execution — PASS (2026-12-24)
+
+The isolated ARM object build in
+[CI run 51555861671](https://github.com/hetyus/OpenDNAfx/actions/runs/51555861671)
+matched the exact payload. The owner confirmed normal stock boot before
+this second physical test, verified the pinned script checksum, and
+reported the following hardware results:
+
+| Field | Observation |
+| --- | --- |
+| Entry PC | 0x00016fe0 |
+| CPU context | Thread, xPSR 0x21000000, MSP 0x2004ffc0 |
+| Final PC | 0x00016fee (entry+14) |
+| R0 | 0x00000060 (96) |
+| R1 | 0x00000000 |
+| R2 | 0x000000a5 |
+| PRIMASK | 0x00000001 |
+| Restore | CORE_LOOP_ORIGINAL_CODE_RESTORED |
+| Result | CORE_LOOP_PASS |
+
+This proves resumed execution of the complete custom stackless Thumb
+sequence from ITCM, with its independent calculation and terminal
+branch. It does not show a cold-start bootloader, initialized standalone
+C runtime, safe free RAM, or audio processing. No flash or GD32 write.
+CPU context remains deliberately modified; the user must power-cycle
+and confirm stock operation before the next test.
+
+The next target is Core-specific RAM-executed audio bring-up, using the
+verified stock SAI/codec configuration where possible for the initial
+diagnostic instead of another isolated arithmetic exercise.
