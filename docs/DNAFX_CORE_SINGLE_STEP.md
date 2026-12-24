@@ -68,3 +68,13 @@ References:
 [OpenOCD CPU commands](https://openocd.org/doc/html/General-Commands.html),
 [Cortex-M maskisr](https://openocd.org/doc/html/Architecture-and-Core-Commands.html),
 [NXP AN12042 cache application note](https://www.nxp.com/docs/en/application-note/AN12042.pdf).
+
+## First physical attempt
+
+Owner verified the downloaded file SHA-256 and SWD halt in IRQ56, but
+OpenOCD rejected the mixed-case register name `xPSR` in `get_reg`.
+The script stopped before reading/saving or writing the ITCM halfword.
+Corrected the name/key to `xpsr`, as declared by upstream OpenOCD's
+`src/target/armv7m.c`. The local Tcl mock now requires the exact register
+list including its case. Physical execution remains unverified. Restart
+the entire pedal before subsequent attempts.
