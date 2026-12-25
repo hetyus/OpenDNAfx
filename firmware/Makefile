@@ -93,6 +93,15 @@ core-m1-startup-check:
 	$(OBJCOPY) -O binary --only-section=.text.core_dsp_sai_irq build/core-m1/sai-irq.o build/core-m1/sai-irq.bin
 	python3 ../tools/check_core_dsp_sai_irq.py build/core-m1/sai-irq.bin build/core-m1/sai-irq-relocations.txt build/core-m1/sai-irq-undefined.txt ../tools/core_dsp_sai_irq_live.cfg
 	rm -f build/core-m1/sai-irq.bin
+	$(CC) -mcpu=cortex-m7 -mthumb -mfloat-abi=soft -c src/core_dsp_ram_start.S -o build/core-m1/ram-start.o
+	$(CC) -mcpu=cortex-m7 -mthumb -mfloat-abi=soft -Os -ffreestanding -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-stack-protector -Wall -Wextra -Werror -DCORE_DSP_RAM_RUNTIME -c src/core_dsp_ram_runtime.c -o build/core-m1/ram-runtime.o
+	$(LD) -T src/core_dsp_ram_runtime.ld -o build/core-m1/ram-runtime.elf build/core-m1/ram-start.o build/core-m1/ram-runtime.o build/core-m1/sai-irq.o
+	$(CROSS)nm -n build/core-m1/ram-runtime.elf > build/core-m1/ram-runtime-symbols.txt
+	$(CROSS)nm -u build/core-m1/ram-runtime.elf > build/core-m1/ram-runtime-undefined.txt
+	$(CROSS)objdump -r build/core-m1/ram-runtime.elf > build/core-m1/ram-runtime-relocations.txt
+	$(OBJCOPY) -O binary build/core-m1/ram-runtime.elf build/core-m1/ram-runtime.bin
+	python3 ../tools/check_core_dsp_ram_runtime.py build/core-m1/ram-runtime.bin build/core-m1/ram-runtime-symbols.txt build/core-m1/ram-runtime-undefined.txt build/core-m1/ram-runtime-relocations.txt
+	rm -f build/core-m1/ram-runtime.elf build/core-m1/ram-runtime.bin
 
 HOST_CC ?= cc
 core-m1-host-test:
